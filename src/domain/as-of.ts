@@ -22,6 +22,9 @@ export function knownOn(history: History, date: string) {
   const statement = history.statement.filter((line) => byThen(line.postedAt));
   const total = (...kinds: string[]) =>
     statement.filter((l) => kinds.includes(l.kind)).reduce((sum, l) => sum + l.amountCents, 0);
+  const cancelledFrom =
+    history.actions.find((a) => a.type === "cancelled" && byThen(a.recordedAt))?.effectiveDate ??
+    null;
   return {
     coverages: history.coverages.flatMap((coverage) => {
       const effectiveFrom = coverage.versions
@@ -32,13 +35,11 @@ export function knownOn(history: History, date: string) {
         coverage.annualCents,
         history.term,
         effectiveFrom,
-        history.term.end,
+        cancelledFrom ?? history.term.end,
       );
       return [{ id: coverage.id, name: coverage.name, effectiveFrom, premiumCents: amountCents }];
     }),
-    cancelledFrom:
-      history.actions.find((a) => a.type === "cancelled" && byThen(a.recordedAt))?.effectiveDate ??
-      null,
+    cancelledFrom,
     premiumCents: total("charge", "reversal", "corrected_charge", "cancellation_credit"),
     paidCents: 0 - total("payment"),
     refundedCents: total("refund", "refund_failed"),

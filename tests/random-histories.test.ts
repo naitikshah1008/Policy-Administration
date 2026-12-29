@@ -125,6 +125,10 @@ it("always owes premium minus payments, whatever order things happen in", async 
     expect(chargedCents, `seed ${seed}: premium shown differs from the ledger`).toBe(
       view.totals.premiumCents,
     );
+    const shown = view.coverages.reduce((sum, c) => sum + c.premiumCents, 0);
+    expect(shown, `seed ${seed}: coverage amounts do not add up to the premium`).toBe(
+      view.totals.premiumCents,
+    );
   }
   const [total] = await db.select({ t: sql<string>`sum(${postings.amountCents})` }).from(postings);
   expect(Number(total?.t)).toBe(0);

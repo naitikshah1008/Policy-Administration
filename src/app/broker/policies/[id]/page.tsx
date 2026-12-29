@@ -114,7 +114,7 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
               name: c.name,
               annualCents: c.annualCents,
               effectiveFrom: c.effectiveFrom,
-              chargedCents: c.termPremiumCents,
+              chargedCents: c.premiumCents,
             }))}
           />
         </Section>

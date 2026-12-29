@@ -105,8 +105,10 @@ export async function getPolicyView(db: Db, policyId: string) {
       .map((coverage) => {
         const versions = versionRows.filter((v) => v.coverageId === coverage.id);
         const effectiveFrom = versions.at(-1)?.effectiveFrom ?? policy.startDate;
-        const premium = prorate(coverage.annualCents, term, effectiveFrom, term.end);
-        return { ...coverage, versions, effectiveFrom, termPremiumCents: premium.amountCents };
+        // Up to the day cover ends, so these always add up to the premium in the ledger.
+        const coverEnds = policy.cancelledEffective ?? term.end;
+        const premium = prorate(coverage.annualCents, term, effectiveFrom, coverEnds);
+        return { ...coverage, versions, effectiveFrom, premiumCents: premium.amountCents };
       })
       .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)),
     /** Premium effect of each action, so history can say what a change cost. */

@@ -104,6 +104,13 @@ it("knows about a cancellation only once it was recorded", () => {
   expect(knownOn(view, "2027-09-15").cancelledFrom).toBe("2027-10-01");
 });
 
+it("shows premium only up to the cancellation once that is known", () => {
+  expect(liquorOn("2027-09-14")?.premiumCents).toBe(191_000);
+  expect(liquorOn("2027-09-15")?.premiumCents).toBe(99_000); // Jun 24 to Oct 1 at $10 a day
+  const { coverages: known, premiumCents } = knownOn(view, "2027-12-31");
+  expect(known.reduce((sum, c) => sum + c.premiumCents, 0)).toBe(premiumCents);
+});
+
 it("agrees with the current figures when asked about the latest day", () => {
   const { totals } = view;
   expect(knownOn(view, "2027-12-31")).toMatchObject({

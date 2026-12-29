@@ -18,6 +18,9 @@ export function recordedOn(date: Date): string {
 }
 
 export function CoverageTable({ view }: { view: PolicyView }) {
+  const premiumLabel = view.policy.cancelledEffective
+    ? "Premium up to cancellation"
+    : "Premium to end of term";
   return (
     <div className="card overflow-x-auto">
       <table className="stack-table w-full min-w-[36rem] text-left">
@@ -26,7 +29,7 @@ export function CoverageTable({ view }: { view: PolicyView }) {
             <th className="px-4 py-2 font-medium">Coverage</th>
             <th className="px-4 py-2 font-medium">In effect</th>
             <th className="px-4 py-2 text-right font-medium">Annual premium</th>
-            <th className="px-4 py-2 text-right font-medium">Premium to end of term</th>
+            <th className="px-4 py-2 text-right font-medium">{premiumLabel}</th>
           </tr>
         </thead>
         <tbody>
@@ -60,8 +63,8 @@ export function CoverageTable({ view }: { view: PolicyView }) {
                 <td data-label="Annual premium" className="money px-4 py-3 text-right">
                   {formatCents(c.annualCents)}
                 </td>
-                <td data-label="Premium to end of term" className="money px-4 py-3 text-right">
-                  {formatCents(c.termPremiumCents)}
+                <td data-label={premiumLabel} className="money px-4 py-3 text-right">
+                  {formatCents(c.premiumCents)}
                 </td>
               </tr>
             );

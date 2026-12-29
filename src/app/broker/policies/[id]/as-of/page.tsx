@@ -57,9 +57,9 @@ export default async function AsOf({
     from ? `Cancelled from ${formatDate(from)}` : "Not cancelled";
   const covered = (known: typeof now, coverageId: string) => {
     const coverage = known.coverages.find((c) => c.id === coverageId);
-    return coverage
-      ? `From ${formatDate(coverage.effectiveFrom)}, ${formatCents(coverage.premiumCents)}`
-      : "Not recorded yet";
+    if (!coverage) return "Not recorded yet";
+    const until = known.cancelledFrom ? ` to ${formatDate(known.cancelledFrom)}` : "";
+    return `From ${formatDate(coverage.effectiveFrom)}${until}, ${formatCents(coverage.premiumCents)}`;
   };
   const rows: { label: string; before: ReactNode; after: ReactNode; changed: boolean }[] = [
     ...now.coverages.map((c) => {

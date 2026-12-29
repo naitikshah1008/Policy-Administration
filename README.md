@@ -25,9 +25,24 @@ already used one, pick another.
    and the ledger entries behind both. The balance is **$70.00 due**.
 4. Sign in as **that customer** to see the same amount explained, and pay it.
 
-The sign-in page fills in the demo accounts for you. They are defined in
-[`src/domain/demo.ts`](src/domain/demo.ts). To pay, use Stripe's test card `4242 4242 4242 4242` with
-any future date and any three digits.
+### Demo sign-ins
+
+Every account uses the password **`policy-desk-demo`**. The sign-in page can fill them in for you.
+
+| Role | Email | Customer |
+| --- | --- | --- |
+| Broker | `broker@example.com` | Sees every policy |
+| Policyholder | `owner@example.com` | Harbor & Pine Cafe |
+| Policyholder | `owner2@example.com` | Copper Kettle Bistro |
+| Policyholder | `owner3@example.com` | Lakeside Taproom |
+
+### Test payments
+
+| To see | Use |
+| --- | --- |
+| A successful card | `4242 4242 4242 4242`, any future date, any three digits |
+| A declined card | `4000 0000 0000 0002` |
+| A pending payment | US bank account, then Stripe's test bank |
 
 Try a later date instead: the customer gets a credit, which the broker can refund.
 
