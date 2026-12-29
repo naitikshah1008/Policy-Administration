@@ -27,7 +27,7 @@ export default async function Events() {
         </p>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[52rem] text-left">
+          <table className="stack-table w-full min-w-[52rem] text-left">
             <thead className="border-b border-line text-sm text-muted">
               <tr>
                 <th className="px-4 py-2 font-medium">Received</th>
@@ -44,21 +44,28 @@ export default async function Events() {
                     {time.format(e.receivedAt)}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-medium">
+                    <div className="font-medium wrap-anywhere">
                       {NAMES[e.provider]}: {e.type}
                     </div>
                     <div className="break-all text-sm text-muted">{e.id}</div>
                     {e.objectId && <div className="break-all text-sm text-muted">{e.objectId}</div>}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3">
+                  <td
+                    data-label={e.policyId ? "Policy" : undefined}
+                    className="whitespace-nowrap px-4 py-3"
+                  >
                     {e.policyId && (
                       <Link className="underline" href={`/broker/policies/${e.policyId}`}>
                         {e.policyNumber}
                       </Link>
                     )}
                   </td>
-                  <td className="px-4 py-3">{e.outcome}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{e.deliveries}</td>
+                  <td data-label="Result" className="px-4 py-3">
+                    {e.outcome}
+                  </td>
+                  <td data-label="Times received" className="px-4 py-3 text-right tabular-nums">
+                    {e.deliveries}
+                  </td>
                 </tr>
               ))}
             </tbody>

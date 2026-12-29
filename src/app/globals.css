@@ -68,3 +68,42 @@ summary::-webkit-details-marker {
     @apply whitespace-nowrap tabular-nums;
   }
 }
+
+/* On small screens each row becomes a block, with column names beside the values. */
+@media (width < 48rem) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tfoot,
+  .stack-table tr {
+    display: block;
+    min-width: 0;
+  }
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table tr {
+    padding-block: 0.625rem;
+  }
+  .stack-table td,
+  .stack-table tbody th {
+    display: block;
+    padding: 0.1875rem 1rem;
+    text-align: left;
+    white-space: normal;
+  }
+  .stack-table td:empty {
+    display: none;
+  }
+  .stack-table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5rem;
+    text-align: right;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+}

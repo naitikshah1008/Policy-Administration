@@ -28,7 +28,7 @@ export function EarnedPremium({ view, today }: { view: PolicyView; today: string
   );
   return (
     <div className="card overflow-x-auto">
-      <table className="w-full min-w-[36rem] text-left">
+      <table className="stack-table w-full min-w-[36rem] text-left">
         <thead className="border-b border-line text-sm text-muted">
           <tr>
             <th className="px-4 py-2 font-medium">Coverage</th>
@@ -42,20 +42,30 @@ export function EarnedPremium({ view, today }: { view: PolicyView; today: string
           {earned.lines.map((line) => (
             <tr key={line.id} className="border-b border-line">
               <td className="px-4 py-3 font-medium">{line.name}</td>
-              <td className="px-4 py-3">
-                <span className="tabular-nums">
-                  {line.days} of {line.totalDays}
-                </span>
-                <span aria-hidden="true" className="mt-1.5 block h-1.5 w-32 rounded-full bg-line">
-                  <span
-                    className="block h-full rounded-full bg-brand"
-                    style={{ width: `${line.totalDays ? (line.days / line.totalDays) * 100 : 0}%` }}
-                  />
-                </span>
+              <td data-label="Days covered" className="px-4 py-3">
+                <div>
+                  <span className="tabular-nums">
+                    {line.days} of {line.totalDays}
+                  </span>
+                  <span aria-hidden="true" className="mt-1.5 block h-1.5 w-32 rounded-full bg-line">
+                    <span
+                      className="block h-full rounded-full bg-brand"
+                      style={{
+                        width: `${line.totalDays ? (line.days / line.totalDays) * 100 : 0}%`,
+                      }}
+                    />
+                  </span>
+                </div>
               </td>
-              <td className="money px-4 py-3 text-right">{formatCents(line.chargedCents)}</td>
-              <td className="money px-4 py-3 text-right">{formatCents(line.earnedCents)}</td>
-              <td className="money px-4 py-3 text-right">{formatCents(line.unearnedCents)}</td>
+              <td data-label="Charged" className="money px-4 py-3 text-right">
+                {formatCents(line.chargedCents)}
+              </td>
+              <td data-label="Earned" className="money px-4 py-3 text-right">
+                {formatCents(line.earnedCents)}
+              </td>
+              <td data-label="Not yet earned" className="money px-4 py-3 text-right">
+                {formatCents(line.unearnedCents)}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -64,9 +74,15 @@ export function EarnedPremium({ view, today }: { view: PolicyView; today: string
             <td className="px-4 py-3" colSpan={2}>
               Total
             </td>
-            <td className="money px-4 py-3 text-right">{formatCents(earned.chargedCents)}</td>
-            <td className="money px-4 py-3 text-right">{formatCents(earned.earnedCents)}</td>
-            <td className="money px-4 py-3 text-right">{formatCents(earned.unearnedCents)}</td>
+            <td data-label="Charged" className="money px-4 py-3 text-right">
+              {formatCents(earned.chargedCents)}
+            </td>
+            <td data-label="Earned" className="money px-4 py-3 text-right">
+              {formatCents(earned.earnedCents)}
+            </td>
+            <td data-label="Not yet earned" className="money px-4 py-3 text-right">
+              {formatCents(earned.unearnedCents)}
+            </td>
           </tr>
         </tfoot>
       </table>

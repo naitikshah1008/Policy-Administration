@@ -21,7 +21,7 @@ export default async function BrokerHome() {
         <p className="card p-6 text-muted">No policies yet. Issue the first one to get started.</p>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-left">
+          <table className="stack-table w-full min-w-[46rem] text-left">
             <thead className="border-b border-line text-sm text-muted">
               <tr>
                 <th className="px-4 py-2 font-medium">Customer</th>
@@ -40,20 +40,20 @@ export default async function BrokerHome() {
                     </Link>
                     <div className="text-sm text-muted">{p.number}</div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Term" className="px-4 py-3">
                     {formatDate(p.startDate)} to {formatDate(p.endDate)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Status" className="px-4 py-3">
                     <PolicyBadge status={p.status} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Last payment" className="px-4 py-3">
                     {p.lastPayment ? (
                       <MoneyBadge status={p.lastPayment.status} />
                     ) : (
                       <span className="text-muted">None</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td data-label="Balance" className="px-4 py-3 text-right">
                     <Balance cents={p.balanceCents} />
                   </td>
                 </tr>

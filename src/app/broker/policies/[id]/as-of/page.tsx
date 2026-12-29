@@ -139,7 +139,7 @@ export default async function AsOf({
       </ul>
 
       <div className="card mt-6 overflow-x-auto">
-        <table className="w-full min-w-[34rem] text-left">
+        <table className="stack-table w-full min-w-[34rem] text-left">
           <thead className="border-b border-line text-sm text-muted">
             <tr>
               <th className="px-4 py-2 font-medium">Changes are highlighted</th>
@@ -156,8 +156,13 @@ export default async function AsOf({
                 <th scope="row" className="px-4 py-3 font-medium">
                   {row.label}
                 </th>
-                <td className="px-4 py-3 tabular-nums">{row.before}</td>
-                <td className={`px-4 py-3 tabular-nums ${row.changed ? "font-medium" : ""}`}>
+                <td data-label={`On ${formatDate(date)}`} className="px-4 py-3 tabular-nums">
+                  {row.before}
+                </td>
+                <td
+                  data-label="Today"
+                  className={`px-4 py-3 tabular-nums ${row.changed ? "font-medium" : ""}`}
+                >
                   {row.after}
                 </td>
               </tr>

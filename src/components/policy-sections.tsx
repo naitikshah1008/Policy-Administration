@@ -20,7 +20,7 @@ export function recordedOn(date: Date): string {
 export function CoverageTable({ view }: { view: PolicyView }) {
   return (
     <div className="card overflow-x-auto">
-      <table className="w-full min-w-[36rem] text-left">
+      <table className="stack-table w-full min-w-[36rem] text-left">
         <thead className="border-b border-line text-sm text-muted">
           <tr>
             <th className="px-4 py-2 font-medium">Coverage</th>
@@ -41,22 +41,28 @@ export function CoverageTable({ view }: { view: PolicyView }) {
                     <div className="text-sm text-muted">{view.policy.limitLabel}</div>
                   )}
                 </td>
-                <td className="px-4 py-3">
-                  {c.effectiveFrom >= end ? (
-                    "Never took effect"
-                  ) : (
-                    <>
-                      {formatDate(c.effectiveFrom)} to {formatDate(end)}
-                    </>
-                  )}
-                  {previous.map((v) => (
-                    <div key={v.id} className="text-sm text-muted">
-                      <s>From {formatDate(v.effectiveFrom)}</s>, corrected
-                    </div>
-                  ))}
+                <td data-label="In effect" className="px-4 py-3">
+                  <div>
+                    {c.effectiveFrom >= end ? (
+                      "Never took effect"
+                    ) : (
+                      <>
+                        {formatDate(c.effectiveFrom)} to {formatDate(end)}
+                      </>
+                    )}
+                    {previous.map((v) => (
+                      <div key={v.id} className="text-sm text-muted">
+                        <s>From {formatDate(v.effectiveFrom)}</s>, corrected
+                      </div>
+                    ))}
+                  </div>
                 </td>
-                <td className="money px-4 py-3 text-right">{formatCents(c.annualCents)}</td>
-                <td className="money px-4 py-3 text-right">{formatCents(c.termPremiumCents)}</td>
+                <td data-label="Annual premium" className="money px-4 py-3 text-right">
+                  {formatCents(c.annualCents)}
+                </td>
+                <td data-label="Premium to end of term" className="money px-4 py-3 text-right">
+                  {formatCents(c.termPremiumCents)}
+                </td>
               </tr>
             );
           })}

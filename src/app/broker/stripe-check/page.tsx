@@ -60,7 +60,7 @@ async function Results() {
       </p>
 
       <div className="card mt-6 overflow-x-auto">
-        <table className="w-full text-left">
+        <table className="stack-table w-full text-left">
           <thead className="border-b border-line text-sm text-muted">
             <tr>
               <th className="px-4 py-2 font-medium">Completed</th>
@@ -72,10 +72,17 @@ async function Results() {
           <tbody>
             {rows.map(([label, ours, theirs]) => (
               <tr key={label} className="border-b border-line last:border-0 last:font-semibold">
-                <td className="px-4 py-3">{label}</td>
-                <td className="money px-4 py-3 text-right">{formatCents(ours)}</td>
-                <td className="money px-4 py-3 text-right">{formatCents(theirs)}</td>
-                <td className={`money px-4 py-3 text-right ${ours === theirs ? "" : "text-bad"}`}>
+                <td className="px-4 py-3 max-md:font-medium">{label}</td>
+                <td data-label="This app" className="money px-4 py-3 text-right">
+                  {formatCents(ours)}
+                </td>
+                <td data-label="Stripe" className="money px-4 py-3 text-right">
+                  {formatCents(theirs)}
+                </td>
+                <td
+                  data-label="Difference"
+                  className={`money px-4 py-3 text-right ${ours === theirs ? "" : "text-bad"}`}
+                >
                   {formatCents(theirs - ours)}
                 </td>
               </tr>
