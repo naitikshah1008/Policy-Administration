@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { refundCreditAction, retryOutbox } from "@/app/actions";
 import { ActionButton } from "@/components/form";
@@ -119,6 +120,12 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
       </Section>
       <Section title="Policy history">
         <History view={view} />
+        <Link
+          href={`/broker/policies/${policy.id}/as-of`}
+          className="mt-3 inline-block underline underline-offset-2"
+        >
+          See what we knew on a past date
+        </Link>
       </Section>
       <Section title="Payments and refunds">
         <MoneyMovements view={view} />

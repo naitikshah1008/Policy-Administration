@@ -32,6 +32,16 @@ summary::-webkit-details-marker {
   display: none;
 }
 
+@layer base {
+  /* Tailwind gives buttons the plain arrow. Anything you can click gets the hand. */
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+}
+
 @layer components {
   .card {
     @apply rounded-lg border border-line bg-surface;

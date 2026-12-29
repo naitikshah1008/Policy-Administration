@@ -40,7 +40,7 @@ export function Shell({
               {user.name} · {broker ? "Broker" : "Policyholder"}
             </span>
             <form action={signOut}>
-              <button type="submit" className="underline underline-offset-2">
+              <button type="submit" className="underline underline-offset-2 hover:text-brand">
                 Sign out
               </button>
             </form>

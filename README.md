@@ -34,6 +34,8 @@ the annual premium, including in leap years.
 
 **Two dates.** Every change stores when it takes effect and when it was recorded. Only the
 effective date affects the price, so finding a mistake three weeks late does not change the amount.
+Under **Policy history**, brokers can pick a past date and see what the records said that day, next
+to what they say now.
 
 **Corrections** reverse the earlier charge in full, then charge again from the right date. Nothing
 is edited.
