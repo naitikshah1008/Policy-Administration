@@ -1,0 +1,111 @@
+# Policy Desk
+
+[![Checks](https://github.com/naitikshah1008/Policy-Administration/actions/workflows/checks.yml/badge.svg)](https://github.com/naitikshah1008/Policy-Administration/actions/workflows/checks.yml)
+
+**Corgi work trial, Track 1: Policy administration.**
+
+Brokers issue a commercial policy, change it, correct it and cancel it. Policyholders see their
+coverage, pay what is due, and can open any amount to see how it was worked out.
+
+- [Decision log](DECISIONS.md)
+
+## Try the debrief scenario
+
+The seed data stops just before the mistake is found: the policy and an extra coverage are both
+paid, and the extra coverage was recorded three weeks ago.
+
+1. Sign in as the **broker** and open **Harbor & Pine Cafe**.
+2. Under **Make a change**, choose **Correct a start date**. Move liquor liability one week
+   earlier and give a reason. The preview shows the result before you save.
+3. The statement now shows the original charge, its reversal and the corrected charge. The balance
+   is **$70.00 due**. Open any line to see the calculation and ledger entries.
+4. Sign in as the **policyholder** to see the same amount explained, and pay it.
+
+Demo accounts are offered on the sign-in page and defined in [`src/domain/demo.ts`](src/domain/demo.ts).
+
+Try a later date instead: the customer gets a credit, which the broker can refund.
+
+## How the money works
+
+**Premium** = annual premium × days covered ÷ days in the policy year, rounded half up to a cent.
+The policy year runs from the start date to its anniversary, so a full term always costs exactly
+the annual premium, including in leap years.
+
+**Two dates.** Every change stores when it takes effect and when it was recorded. Only the
+effective date affects the price, so finding a mistake three weeks late does not change the amount.
+
+**Corrections** reverse the earlier charge in full, then charge again from the right date. Nothing
+is edited.
+
+| Entry | Calculation | Amount |
+| --- | --- | ---: |
+| Original charge | $3,650 × 296 ÷ 365 | +$2,960 |
+| Payment | | −$2,960 |
+| Reversal | | −$2,960 |
+| Corrected charge, 7 days earlier | $3,650 × 303 ÷ 365 | +$3,030 |
+| **Due** | | **$70** |
+
+**Cancellation** is pro rata with no penalty. We keep the premium for days covered and return the
+rest. Anything still owed is taken off first. A Stripe refund belongs to one payment, so a large
+refund is spread over several payments, newest first.
+
+**Ledger.** Each event is one balanced double entry, in whole cents. Postgres triggers refuse edits,
+deletes and unbalanced entries ([`0001_ledger_rules.sql`](drizzle/0001_ledger_rules.sql)). The
+balance is always the sum of the entries, never a stored number.
+
+**Repeated events.** Provider event ids are unique, and each journal has a unique key naming the
+real-world event. A payment cannot post twice, even if Stripe sends two different events about it.
+
+## What is live and what is simulated
+
+| Part | Status |
+| --- | --- |
+| Card and bank payments, refunds | Built for Stripe test mode, through Checkout and signed webhooks. **Not connected yet.** |
+| Customer notices and delivery status | Built for Resend, sent only to its test inboxes. **Not connected yet.** |
+| Rates, limits and coverages | Made up for this project |
+| Dates in the seed data | Backdated so the scenario starts three weeks in |
+| Customers | Fictional |
+
+Without provider keys the app simulates payments and email, and says so in a banner. In production
+it refuses to simulate payments unless `ALLOW_SIMULATED=1` is set.
+
+## Assumptions
+
+- One product: general liability, with four optional coverages.
+- Cover starts and ends at 12:01 am, so the end date is not a covered day.
+- A policy is in force when issued. Premium is due straight away, in full.
+- "Today" is the date in San Francisco.
+- A credit on an active policy stays on the account until the broker refunds it.
+
+## Left out, and what I would build next
+
+- Correcting a cancellation date, or reinstating a cancelled policy.
+- Taxes, fees and broker commission.
+- Installments, claims and renewals.
+- Bank payments that are returned after they were confirmed, and card disputes.
+- An automatic daily check of the ledger against Stripe's balance.
+
+## Run it
+
+Needs Node 22. No database or keys are needed locally.
+
+```bash
+npm install
+npm run db:seed
+npm run dev
+```
+
+`npm test` runs the tests. `npm run check` lints and type checks. To use real sandboxes, copy
+`.env.example` to `.env.local` and fill it in. For a hosted database, run `npm run db:migrate`
+before seeding.
+
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `src/domain` | Pure date, money and premium rules. The preview and the server share them. |
+| `src/server/policy-service.ts` | Issue, add, correct, cancel, refund a credit |
+| `src/server/ledger.ts` | The only code that writes money |
+| `src/server/payments.ts`, `refunds.ts` | Apply provider results safely |
+| `src/server/stripe.ts`, `email.ts` | Stripe and Resend |
+| `src/app` | Broker and policyholder screens, webhooks |
