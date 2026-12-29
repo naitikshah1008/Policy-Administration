@@ -13,6 +13,7 @@ export type AppRecord = {
   amountCents: number;
   /** What the ledger's cash account says moved, read from the entries themselves. */
   ledgerCents: number;
+  createdAt: Date;
 };
 
 export type StripeRecord = {
@@ -23,6 +24,7 @@ export type StripeRecord = {
   policyId: string | null;
   state: MoneyState;
   amountCents: number;
+  createdAt: Date;
 };
 
 export type CheckResult = {
@@ -35,6 +37,8 @@ export type CheckResult = {
   note: string;
   /** True when Stripe has a result we have not recorded, which we can safely apply. */
   canUpdate: boolean;
+  /** When Stripe created it, or when we did if Stripe does not have it. */
+  createdAt: Date;
 };
 
 /**
@@ -71,6 +75,7 @@ export function reconcile(app: AppRecord[], stripe: StripeRecord[], policyIds: S
         outcome,
         note,
         canUpdate,
+        createdAt: found?.createdAt ?? record.createdAt,
       });
 
     if (!found) verdict("mismatch", "The app has this, but Stripe does not");
@@ -104,6 +109,7 @@ export function reconcile(app: AppRecord[], stripe: StripeRecord[], policyIds: S
       outcome: "mismatch",
       note: "Stripe has this, but the app does not",
       canUpdate: false,
+      createdAt: s.createdAt,
     });
   }
 
@@ -111,9 +117,12 @@ export function reconcile(app: AppRecord[], stripe: StripeRecord[], policyIds: S
     results
       .filter((r) => r.kind === kind && r.outcome !== "waiting")
       .reduce((sum, r) => sum + r[side], 0);
-  const order = { mismatch: 0, waiting: 1, match: 2 };
+  // Newest first, but anything that needs attention stays above the rest.
+  const isProblem = (r: CheckResult) => Number(r.outcome === "mismatch");
   return {
-    results: results.sort((a, b) => order[a.outcome] - order[b.outcome]),
+    results: results.sort(
+      (a, b) => isProblem(b) - isProblem(a) || b.createdAt.getTime() - a.createdAt.getTime(),
+    ),
     mismatches: results.filter((r) => r.outcome === "mismatch").length,
     waiting: results.filter((r) => r.outcome === "waiting").length,
     elsewhere,

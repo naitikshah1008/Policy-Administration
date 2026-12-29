@@ -46,6 +46,7 @@ export async function appRecords(db: Db): Promise<AppRecord[]> {
         amountCents: p.amountCents,
         // A refund's entries also name the payment they came from, so leave those out.
         ledgerCents: sum((l) => l.paymentId === p.id && !l.refundId),
+        createdAt: p.createdAt,
       }),
     ),
     ...refundRows.map(
@@ -58,6 +59,7 @@ export async function appRecords(db: Db): Promise<AppRecord[]> {
         amountCents: r.amountCents,
         // Cash leaving is negative in the ledger. Show it as the amount refunded.
         ledgerCents: 0 - sum((l) => l.refundId === r.id),
+        createdAt: r.createdAt,
       }),
     ),
   ];
@@ -80,6 +82,7 @@ const toPayment = (p: Stripe.PaymentIntent): StripeRecord => ({
   // For a payment, "requires action" means the customer never finished.
   state: p.status === "requires_action" ? "none" : (STATES[p.status] ?? "none"),
   amountCents: p.status === "succeeded" ? p.amount_received : p.amount,
+  createdAt: new Date(p.created * 1000),
 });
 
 const toRefund = (r: Stripe.Refund): StripeRecord => ({
@@ -89,6 +92,7 @@ const toRefund = (r: Stripe.Refund): StripeRecord => ({
   policyId: r.metadata?.policyId ?? null,
   state: STATES[r.status ?? ""] ?? "none",
   amountCents: r.amount,
+  createdAt: new Date(r.created * 1000),
 });
 
 export async function checkAgainstStripe(db: Db) {

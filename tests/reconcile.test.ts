@@ -16,6 +16,7 @@ const app = (change: Partial<AppRecord> = {}): AppRecord => ({
   state: "moved",
   amountCents: 7_000,
   ledgerCents: 7_000,
+  createdAt: new Date("2027-01-01"),
   ...change,
 });
 const theirs = (change: Partial<StripeRecord> = {}): StripeRecord => ({
@@ -25,6 +26,7 @@ const theirs = (change: Partial<StripeRecord> = {}): StripeRecord => ({
   policyId: "policy",
   state: "moved",
   amountCents: 7_000,
+  createdAt: new Date("2027-01-01"),
   ...change,
 });
 const run = (a: AppRecord[], s: StripeRecord[]) => reconcile(a, s, new Set(["policy"]));
@@ -68,6 +70,26 @@ describe("comparing with Stripe", () => {
     const check = run([], [theirs({ recordId: "unknown" })]);
     expect(check.mismatches).toBe(1);
     expect(check.stripe.received - check.app.received).toBe(7_000);
+  });
+
+  it("lists the newest first, with problems above everything", () => {
+    const day = (n: number) => new Date(Date.UTC(2027, 0, n));
+    const pair = (id: string, n: number, change: Partial<StripeRecord> = {}) =>
+      [
+        app({ id, stripeId: id, state: change.state === "waiting" ? "waiting" : "moved" }),
+        theirs({ stripeId: id, recordId: id, createdAt: day(n), ...change }),
+      ] as const;
+    const pairs = [
+      pair("old", 1),
+      pair("wrong", 2, { amountCents: 1 }),
+      pair("bank", 3, { state: "waiting" }),
+      pair("new", 4),
+    ];
+    const check = run(
+      pairs.map(([ours]) => ours),
+      pairs.map(([, stripe]) => stripe),
+    );
+    expect(check.results.map((r) => r.stripeId)).toEqual(["wrong", "new", "bank", "old"]);
   });
 
   it("does not alarm on waiting, declined or unrelated payments", () => {

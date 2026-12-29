@@ -15,6 +15,12 @@ const OUTCOME = {
   mismatch: ["bad", "Check this"],
 } as const;
 
+const time = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
 async function loadCheck() {
   try {
     return await checkAgainstStripe(await getDb());
@@ -91,7 +97,7 @@ async function Results() {
         </table>
       </div>
 
-      <h2 className="mb-3 mt-10 text-lg font-semibold">Each payment and refund</h2>
+      <h2 className="mb-3 mt-10 text-lg font-semibold">Each payment and refund, newest first</h2>
       {check.results.length === 0 ? (
         <p className="card p-6 text-muted">No money has moved yet.</p>
       ) : (
@@ -112,6 +118,7 @@ async function Results() {
                       {r.policy?.customer}, {r.policy?.number}
                     </Link>
                   </p>
+                  <p className="text-sm text-muted">{time.format(r.createdAt)}</p>
                   {r.stripeId && <p className="break-all text-sm text-muted">{r.stripeId}</p>}
                   {r.outcome !== "match" && (
                     <p className={`text-sm ${r.outcome === "mismatch" ? "text-bad" : "text-due"}`}>
