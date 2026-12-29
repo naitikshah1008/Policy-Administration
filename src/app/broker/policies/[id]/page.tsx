@@ -25,7 +25,7 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
   const { policy, customer, totals } = view;
   const unsent =
     view.refunds.some((r) => r.status === "pending" && !r.providerRefundId) ||
-    view.notices.some((n) => n.status === "queued");
+    view.notices.some((n) => n.status === "queued" || n.status === "failed");
   const facts = [
     ["Premium", formatCents(totals.premiumCents)],
     ["Paid", formatCents(totals.paidCents)],
@@ -80,7 +80,7 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
       )}
       {unsent && (
         <div className="card mt-6 flex flex-wrap items-center justify-between gap-4 px-4 py-3">
-          <p>A refund or notice has not reached the provider yet.</p>
+          <p>A refund or notice has not been sent yet.</p>
           <ActionButton
             action={retryOutbox}
             policyId={policy.id}

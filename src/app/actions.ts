@@ -15,6 +15,7 @@ import {
 } from "@/domain/premium";
 import { endSession, requireBroker, requireOwnPolicy, startSession } from "@/server/auth";
 import { getDb } from "@/server/db";
+import { requeueFailedNotices } from "@/server/email";
 import { flushOutbox } from "@/server/outbox";
 import { hashPassword, temporaryPassword, verifyPassword } from "@/server/passwords";
 import {
@@ -194,7 +195,8 @@ export async function refundCreditAction(_: FormState, form: FormData): Promise<
 
 /** Resends anything recorded but not yet accepted by Stripe or Resend. */
 export async function retryOutbox(_: FormState, form: FormData): Promise<FormState> {
-  return change(text(form, "policyId"), "Tried again.", async () => {});
+  const policyId = text(form, "policyId");
+  return change(policyId, "Tried again.", (db) => requeueFailedNotices(db, policyId));
 }
 
 export async function pay(_: FormState, form: FormData): Promise<FormState> {

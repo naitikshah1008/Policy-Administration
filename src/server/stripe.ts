@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import Stripe from "stripe";
 import { formatCents } from "../domain/money";
 import { RuleError } from "../domain/premium";
@@ -271,7 +271,7 @@ export async function sendPendingRefunds(db: Db, policyId: string): Promise<void
       await db
         .update(refunds)
         .set({ failureMessage: "Not sent yet. It will be retried." })
-        .where(and(eq(refunds.id, refund.id), eq(refunds.status, "pending")));
+        .where(and(eq(refunds.id, refund.id), isNull(refunds.providerRefundId)));
     }
   }
 }

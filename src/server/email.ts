@@ -42,12 +42,23 @@ export async function sendQueuedNotices(db: Db, policyId: string): Promise<void>
         { idempotencyKey: `notice-${notice.id}` },
       )
       .catch((cause: unknown) => ({ data: null, error: cause }));
+    // A page and a webhook can both be sending this notice. The other one has it.
+    if ((error as { name?: string } | null)?.name === "concurrent_idempotent_requests") continue;
     if (error) console.error(`Notice ${notice.id} not sent`, error);
+    // Only from "queued", so a slower duplicate cannot overwrite a later status.
     await db
       .update(notices)
       .set(data ? { status: "sent", providerId: data.id } : { status: "failed" })
-      .where(eq(notices.id, notice.id));
+      .where(and(eq(notices.id, notice.id), eq(notices.status, "queued")));
   }
+}
+
+/** Puts failed notices back in the queue so the next send includes them. */
+export async function requeueFailedNotices(db: Db, policyId: string): Promise<void> {
+  await db
+    .update(notices)
+    .set({ status: "queued" })
+    .where(and(eq(notices.policyId, policyId), eq(notices.status, "failed")));
 }
 
 const STATUS_BY_EVENT: Record<string, "delivered" | "bounced" | "failed"> = {
