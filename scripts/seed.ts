@@ -1,5 +1,5 @@
 import "./env";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { addDays, addYear, businessToday } from "../src/domain/dates";
 import { DEMO_BROKER, DEMO_PASSWORD, DEMO_POLICYHOLDER } from "../src/domain/demo";
 import { ADD_ON_COVERAGES } from "../src/domain/premium";
@@ -51,6 +51,11 @@ async function payBalance(db: Db, policyId: string, customerId: string, now: Dat
 }
 
 const db = await getDb();
+if (process.argv.includes("--reset")) {
+  // Clears every policy, payment and customer in this database, then starts the demo again.
+  await db.execute(sql`truncate table users, customers, policies, provider_events cascade`);
+  console.log("Old data cleared.");
+}
 const [existing] = await db.select().from(users).where(eq(users.email, DEMO_BROKER.email));
 if (existing) {
   console.log("Demo data is already there. Nothing changed.");

@@ -101,6 +101,9 @@ npm run dev
 `.env.example` to `.env.local` and fill it in. For a hosted database, run `npm run db:migrate`
 before seeding.
 
+`npm run live:reset` clears the live app and recreates the demo scenario, using the settings in
+`.env.production.local`. `npm run db:reset` does the same locally; stop the dev server first.
+
 ## Where things are
 
 | Path | What it holds |
