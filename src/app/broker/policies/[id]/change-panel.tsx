@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useActionState, useState } from "react";
+import { type ReactNode, useActionState, useRef, useState } from "react";
 import { addCoverageAction, cancelAction, correctDateAction, type FormState } from "@/app/actions";
 import { FormMessage } from "@/components/form";
 import { daysBetween, formatDate } from "@/domain/dates";
@@ -80,18 +80,33 @@ function ChangeForm({
   policyId,
   result,
   submit,
-  danger,
+  confirm,
   children,
 }: {
   submitting: Submit;
   policyId: string;
   result: ReturnType<typeof preview>;
   submit: string;
-  danger?: boolean;
+  /** Asks first, for changes that cannot be undone. */
+  confirm?: { title: string; body: string; yes: string; no: string };
   children: ReactNode;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const confirmed = useRef(false);
   return (
-    <form action={run} className="grid gap-8 p-5 md:grid-cols-2">
+    <form
+      ref={form}
+      action={run}
+      onSubmit={(event) => {
+        if (confirm && !confirmed.current) {
+          event.preventDefault();
+          dialog.current?.showModal();
+        }
+        confirmed.current = false;
+      }}
+      className="grid gap-8 p-5 md:grid-cols-2"
+    >
       <input type="hidden" name="policyId" value={policyId} />
       <div className="space-y-4">{children}</div>
       <div className="flex flex-col justify-between gap-5">
@@ -99,7 +114,7 @@ function ChangeForm({
         <div>
           <button
             type="submit"
-            className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
+            className={`btn ${confirm ? "btn-danger" : "btn-primary"}`}
             disabled={pending || "problem" in result}
           >
             {pending ? "Saving…" : submit}
@@ -107,6 +122,34 @@ function ChangeForm({
           <FormMessage state={state} />
         </div>
       </div>
+      {confirm && (
+        <dialog
+          ref={dialog}
+          aria-labelledby="confirm-title"
+          className="m-auto w-full max-w-md rounded-lg border border-line p-6 text-ink backdrop:bg-ink/40"
+        >
+          <h3 id="confirm-title" className="text-lg font-semibold">
+            {confirm.title}
+          </h3>
+          <p className="mt-2">{confirm.body}</p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button type="button" className="btn btn-quiet" onClick={() => dialog.current?.close()}>
+              {confirm.no}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                dialog.current?.close();
+                confirmed.current = true;
+                form.current?.requestSubmit();
+              }}
+            >
+              {confirm.yes}
+            </button>
+          </div>
+        </dialog>
+      )}
     </form>
   );
 }
@@ -326,7 +369,15 @@ function CancelForm({
       policyId={policyId}
       result={result}
       submit="Cancel policy"
-      danger
+      confirm={{
+        title: "Cancel this policy?",
+        body:
+          "problem" in result
+            ? result.problem
+            : `Cover ends ${formatDate(date)}. ${result.note} This cannot be undone.`,
+        yes: "Yes, cancel policy",
+        no: "Keep policy",
+      }}
     >
       <div>
         <label className="label" htmlFor="cancel-date">
