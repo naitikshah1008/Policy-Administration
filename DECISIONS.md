@@ -37,3 +37,13 @@ refund that may already have been sent, which needs its own workflow.
 **A check against Stripe, not just trust in webhooks.** A webhook can be missed. The Stripe check
 page reads the ledger's cash entries and compares them with Stripe's records in both directions. It
 never edits the ledger to make the two agree. It can only record a result Stripe really has.
+
+**Ask before cancelling.** Cancelling sends a real refund and cannot be undone, so the app shows the
+exact amount and asks first. Other changes do not ask, because the preview already shows the result
+and a date can be corrected again.
+
+**Three demo customers.** Once someone has corrected a policy, the next person cannot start the
+scenario from the beginning. Three identical customers let several people try it.
+
+**No to-do list for brokers.** I considered a list of unpaid balances and failed payments. With only
+a few policies it would be nearly empty, and it does not help with the core workflow.
