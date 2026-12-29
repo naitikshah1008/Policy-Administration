@@ -128,6 +128,7 @@ export async function issue(_: FormState, form: FormData): Promise<FormState> {
       startDate: text(form, "startDate"),
       endDate: text(form, "endDate"),
       annualCents: dollars(form, "annual"),
+      requestId: z.uuid().optional().catch(undefined).parse(form.get("requestId")),
     });
     await flushOutbox(db, policyId);
   } catch (error) {

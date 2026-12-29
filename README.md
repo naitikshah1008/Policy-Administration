@@ -95,7 +95,9 @@ deletes and unbalanced entries ([`0001_ledger_rules.sql`](drizzle/0001_ledger_ru
 balance is always the sum of the entries, never a stored number.
 
 **Repeated events.** Provider event ids are unique, and each journal has a unique key naming the
-real-world event. A payment cannot post twice, even if Stripe sends two different events about it.
+real-world event. A payment cannot post twice, even if Stripe sends two different events about it. The same
+goes for people: issuing, adding, correcting, paying, cancelling or refunding twice at the same moment
+only counts once ([`tests/twice.test.ts`](tests/twice.test.ts)).
 
 **Stripe check.** The broker's Stripe check page compares the cash in our ledger with Stripe's own
 records, both ways: money we recorded that Stripe does not have, and money Stripe has that we did

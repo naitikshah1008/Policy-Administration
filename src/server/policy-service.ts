@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { businessToday, formatDate } from "../domain/dates";
 import { formatCents } from "../domain/money";
 import {
@@ -64,6 +64,8 @@ export async function issuePolicy(
     startDate: string;
     endDate: string;
     annualCents: number;
+    /** Chosen by the form and used as the policy's id, so a repeated request finds the first one. */
+    requestId?: string;
   },
   now = new Date(),
 ): Promise<string> {
@@ -74,6 +76,7 @@ export async function issuePolicy(
     const [policy] = await tx
       .insert(policies)
       .values({
+        id: input.requestId,
         number: `GL-${randomInt(1_000_000, 10_000_000)}`,
         customerId: input.customerId,
         limitLabel: LIMITS[input.limit].label,
@@ -81,8 +84,9 @@ export async function issuePolicy(
         endDate: term.end,
         createdAt: now,
       })
+      .onConflictDoNothing({ target: policies.id })
       .returning();
-    if (!policy) throw new Error("Policy was not written");
+    if (!policy) return repeatedIssue(tx, input);
     const actionId = await recordAction(tx, {
       policyId: policy.id,
       type: "issued",
@@ -110,6 +114,33 @@ export async function issuePolicy(
     });
     return policy.id;
   });
+}
+
+/** The same request arrived again. Hand back the policy it already created. */
+async function repeatedIssue(
+  tx: Db,
+  input: {
+    requestId?: string;
+    customerId: string;
+    startDate: string;
+    endDate: string;
+    annualCents: number;
+  },
+): Promise<string> {
+  const [first] = await tx
+    .select({ policy: policies, annualCents: coverages.annualCents })
+    .from(policies)
+    .innerJoin(coverages, eq(coverages.policyId, policies.id))
+    .where(and(eq(policies.id, input.requestId ?? ""), eq(coverages.code, "general-liability")));
+  const same =
+    first?.policy.customerId === input.customerId &&
+    first.policy.startDate === input.startDate &&
+    first.policy.endDate === input.endDate &&
+    first.annualCents === input.annualCents;
+  if (!same) {
+    throw new RuleError("This form already issued a policy. Reload the page to issue another.");
+  }
+  return first.policy.id;
 }
 
 async function addCoverageRows(

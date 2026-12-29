@@ -32,12 +32,16 @@ function termPremium(annual: string, start: string, end: string): string {
 export function IssueForms({
   customers,
   today,
+  firstRequestId,
 }: {
   customers: { id: string; name: string }[];
   today: string;
+  firstRequestId: string;
 }) {
   const [customer, addCustomer, adding] = useActionState(createCustomer, {});
   const [state, run, pending] = useActionState(issue, {});
+  // Sending the same form twice must not issue two policies. Changing anything makes it a new one.
+  const [requestId, setRequestId] = useState(firstRequestId);
   const [customerId, setCustomerId] = useState("");
   const [businessClass, setClass] = useState<BusinessClass>("restaurant");
   const [revenue, setRevenue] = useState("1,000,000");
@@ -55,7 +59,12 @@ export function IssueForms({
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
-      <form action={run} className="card space-y-5 p-5">
+      <form
+        action={run}
+        onChange={() => setRequestId(crypto.randomUUID())}
+        className="card space-y-5 p-5"
+      >
+        <input type="hidden" name="requestId" value={requestId} />
         <div>
           <label className="label" htmlFor="customerId">
             Customer
