@@ -176,6 +176,8 @@ export const journals = pgTable(
   (t) => [index("journals_policy").on(t.policyId, t.seq)],
 );
 
+export type JournalKind = (typeof journals.$inferSelect)["kind"];
+
 export const ACCOUNTS = [
   "policyholder_receivable",
   "written_premium",

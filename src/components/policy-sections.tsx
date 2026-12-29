@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { daysBetween, formatDate } from "@/domain/dates";
+import { ACCOUNT_LABELS, LEDGER_STEPS } from "@/domain/ledger-text";
 import { formatCents } from "@/domain/money";
 import type { ProrataCalc } from "@/domain/premium";
 import { groupCorrections } from "@/domain/statement";
@@ -87,13 +88,6 @@ function ProrataMath({ calc }: { calc: ProrataCalc }) {
   );
 }
 
-const ACCOUNT_LABEL = {
-  policyholder_receivable: "Owed by policyholder",
-  written_premium: "Written premium",
-  cash: "Cash at payment provider",
-  refunds_payable: "Refunds on the way",
-};
-
 type Line = PolicyView["statement"][number];
 
 function Cause({ line }: { line: Line }) {
@@ -107,19 +101,50 @@ function Cause({ line }: { line: Line }) {
   );
 }
 
-function LedgerEntries({ title, postings }: { title: string; postings: Line["postings"] }) {
+/** Each event as its own step. Debits are stored as positive amounts, credits as negative. */
+function LedgerSteps({ entries }: { entries: Pick<Line, "id" | "kind" | "postings">[] }) {
   return (
-    <table className="w-full max-w-sm">
-      <caption className="pb-1 text-left text-muted">{title}</caption>
-      <tbody>
-        {postings.map((p) => (
-          <tr key={p.id}>
-            <td>{ACCOUNT_LABEL[p.account]}</td>
-            <td className="money text-right">{signed(p.amountCents)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="max-w-md">
+      <h4 className="text-muted">Ledger entries</h4>
+      <ol className="mt-2 space-y-4">
+        {entries.map((entry, index) => {
+          const { title, meaning } = LEDGER_STEPS[entry.kind];
+          return (
+            <li key={entry.id}>
+              <p className="font-medium">
+                {entries.length > 1 && `${index + 1}. `}
+                {title}
+              </p>
+              <p className="text-muted">{meaning}</p>
+              <table className="mt-1 w-full">
+                <thead className="text-muted">
+                  <tr>
+                    <th className="py-0.5 text-left font-normal">Account</th>
+                    <th className="w-24 py-0.5 text-right font-normal">Debit</th>
+                    <th className="w-24 py-0.5 text-right font-normal">Credit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entry.postings
+                    .toSorted((a, b) => b.amountCents - a.amountCents)
+                    .map((p) => (
+                      <tr key={p.id} className="border-t border-line">
+                        <td className="py-0.5">{ACCOUNT_LABELS[p.account]}</td>
+                        <td className="money py-0.5 text-right">
+                          {p.amountCents > 0 && formatCents(p.amountCents)}
+                        </td>
+                        <td className="money py-0.5 text-right">
+                          {p.amountCents < 0 && formatCents(-p.amountCents)}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -171,12 +196,7 @@ function CorrectionExplanation({
       <div className="space-y-3">
         <h3 className="font-semibold">What caused it</h3>
         <Cause line={charge} />
-        {broker && (
-          <>
-            <LedgerEntries title="Ledger entries: earlier charge" postings={reversal.postings} />
-            <LedgerEntries title="Ledger entries: correct charge" postings={charge.postings} />
-          </>
-        )}
+        {broker && <LedgerSteps entries={[reversal, charge]} />}
       </div>
     </div>
   );
@@ -200,7 +220,9 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
         {calc?.kind === "cancellation" && (
           <>
             <p>
-              You pay only for the {calc.earned.days} days covered: {priceSum(calc.earned)}
+              {calc.earned.days === 0
+                ? "No days were covered before the cancellation date, so nothing was used."
+                : `You pay only for the ${calc.earned.days} ${calc.earned.days === 1 ? "day" : "days"} covered: ${priceSum(calc.earned)}`}
             </p>
             <p>
               Charged {formatCents(calc.chargedCents)} − used {formatCents(calc.earned.amountCents)}{" "}
@@ -233,12 +255,7 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
             {provider} refund {line.refund.providerRefundId}
           </p>
         )}
-        {broker && (
-          <LedgerEntries
-            title="Ledger entries"
-            postings={[...line.postings, ...(settled?.postings ?? [])]}
-          />
-        )}
+        {broker && <LedgerSteps entries={settled ? [line, settled] : [line]} />}
       </div>
     </div>
   );
