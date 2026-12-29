@@ -14,7 +14,7 @@ import {
   validateCancellationDate,
   validateCoverageDate,
 } from "@/domain/premium";
-import { cancelNote } from "@/domain/wording";
+import { cancelNote, priceBasis } from "@/domain/wording";
 
 type Coverage = {
   id: string;
@@ -182,11 +182,7 @@ function AddForm({
     return {
       rows: [
         ["Balance now", balanceCents],
-        [
-          ADD_ON_COVERAGES[chosen].label,
-          calc.amountCents,
-          `${formatCents(cents)} × ${calc.days} of ${calc.yearDays} days`,
-        ],
+        [ADD_ON_COVERAGES[chosen].label, calc.amountCents, priceBasis(calc)],
       ],
       after: balanceCents + calc.amountCents,
     };
@@ -277,11 +273,7 @@ function CorrectForm({
           -coverage.chargedCents,
           `From ${formatDate(coverage.effectiveFrom)}`,
         ],
-        [
-          "Charge from the correct date",
-          calc.amountCents,
-          `${formatCents(coverage.annualCents)} × ${calc.days} of ${calc.yearDays} days`,
-        ],
+        ["Charge from the correct date", calc.amountCents, priceBasis(calc)],
       ],
       after: balanceCents - coverage.chargedCents + calc.amountCents,
       note: `Coverage begins ${days} ${days === 1 ? "day" : "days"} ${shift > 0 ? "earlier" : "later"}. The original charge stays on the statement.`,

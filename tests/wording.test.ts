@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cancelNote, ifCancelled, refundNote } from "@/domain/wording";
+import { cancelNote, ifCancelled, priceBasis, priceSum, refundNote } from "@/domain/wording";
 
 const cancel = (afterCents: number, paidCents: number, pendingCents = 0) =>
   cancelNote({ afterCents, paidCents, pendingCents });
@@ -31,4 +31,13 @@ it("says a refund was sent only when it was", () => {
   );
   expect(refundNote([failed, sent], 0)).not.toContain("did not go through"); // sent on a second try
   expect(refundNote([], 0)).toBeNull();
+});
+
+it("explains a price in words, and as a sum that works", () => {
+  const part = { annualCents: 365_000, amountCents: 303_000, days: 303, yearDays: 365 };
+  expect(priceBasis(part)).toBe("$3,650.00 a year, for 303 of 365 days");
+  expect(priceSum(part)).toBe("$3,650.00 a year ÷ 365 days × 303 days = $3,030.00");
+  const full = { annualCents: 730_000, amountCents: 730_000, days: 365, yearDays: 365 };
+  expect(priceSum(full)).toBe("$7,300.00 for the full year");
+  expect(priceSum({ ...part, amountCents: 1_000, days: 1 })).toContain("× 1 day =");
 });

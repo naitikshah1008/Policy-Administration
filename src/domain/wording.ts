@@ -57,3 +57,19 @@ export function refundNote(
   }
   return parts.length > 0 ? parts.join(" ") : null;
 }
+
+type Prorated = { annualCents: number; amountCents: number; days: number; yearDays: number };
+
+/** What a price is based on, in a phrase. */
+export function priceBasis({ annualCents, days, yearDays }: Omit<Prorated, "amountCents">): string {
+  return days === yearDays
+    ? `${formatCents(annualCents)} for the full year`
+    : `${formatCents(annualCents)} a year, for ${days} of ${yearDays} days`;
+}
+
+/** The sum itself, written so it can be checked on a calculator. */
+export function priceSum(calc: Prorated): string {
+  if (calc.days === calc.yearDays) return priceBasis(calc);
+  const { annualCents, amountCents, days, yearDays } = calc;
+  return `${formatCents(annualCents)} a year ÷ ${yearDays} days × ${days} ${days === 1 ? "day" : "days"} = ${formatCents(amountCents)}`;
+}

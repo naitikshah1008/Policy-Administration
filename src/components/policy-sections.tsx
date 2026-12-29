@@ -3,6 +3,7 @@ import { daysBetween, formatDate } from "@/domain/dates";
 import { formatCents } from "@/domain/money";
 import type { ProrataCalc } from "@/domain/premium";
 import { groupCorrections } from "@/domain/statement";
+import { priceSum } from "@/domain/wording";
 import type { PolicyView } from "@/server/queries";
 import { Badge, MoneyBadge } from "./ui";
 
@@ -78,10 +79,7 @@ export function CoverageTable({ view }: { view: PolicyView }) {
 function ProrataMath({ calc }: { calc: ProrataCalc }) {
   return (
     <>
-      <p className="money whitespace-normal">
-        {formatCents(calc.annualCents)} a year × {calc.days} of {calc.yearDays} days ={" "}
-        <strong>{formatCents(calc.amountCents)}</strong>
-      </p>
+      <p className="money whitespace-normal font-medium">{priceSum(calc)}</p>
       <p className="text-muted">
         {calc.days} days, counted from {formatDate(calc.from)} up to {formatDate(calc.to)}.
       </p>
@@ -154,9 +152,9 @@ function CorrectionExplanation({
               <dt>
                 {label}
                 <span className="block text-muted">
-                  {formatDate(calc.from)} to {formatDate(calc.to)}: {formatCents(calc.annualCents)}{" "}
-                  × {calc.days} of {calc.yearDays} days
+                  {formatDate(calc.from)} to {formatDate(calc.to)}
                 </span>
+                <span className="block text-muted">{priceSum(calc)} </span>
               </dt>
               <dd className="money">{signed(line.amountCents)}</dd>
             </div>
@@ -196,18 +194,13 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
         {calc?.kind === "prorata" && line.kind === "reversal" && (
           <>
             <p>This undoes the earlier charge in full.</p>
-            <p className="text-muted">
-              Earlier charge: {formatCents(calc.annualCents)} a year × {calc.days} of{" "}
-              {calc.yearDays} days = {formatCents(calc.amountCents)}
-            </p>
+            <p className="text-muted">Earlier charge: {priceSum(calc)}</p>
           </>
         )}
         {calc?.kind === "cancellation" && (
           <>
             <p>
-              You keep paying only for days covered. {calc.earned.days} days:{" "}
-              {formatCents(calc.earned.annualCents)} × {calc.earned.days} of {calc.earned.yearDays}{" "}
-              = {formatCents(calc.earned.amountCents)}
+              You pay only for the {calc.earned.days} days covered: {priceSum(calc.earned)}
             </p>
             <p>
               Charged {formatCents(calc.chargedCents)} − used {formatCents(calc.earned.amountCents)}{" "}
