@@ -12,6 +12,7 @@ import { Shell } from "@/components/shell";
 import { PolicyBadge, Section } from "@/components/ui";
 import { formatDate } from "@/domain/dates";
 import { formatCents } from "@/domain/money";
+import { refundNote } from "@/domain/wording";
 import { requireOwnPolicy } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { flushOutbox } from "@/server/outbox";
@@ -22,7 +23,8 @@ function AmountDue({ view }: { view: PolicyView }) {
   const { balanceCents, pendingCents } = view.totals;
   const last = view.payments.filter((p) => p.status !== "expired").at(-1);
   const lastAction = view.actions.at(-1);
-  const refund = view.refunds.at(-1);
+  const refunded = refundNote(view.refunds, balanceCents);
+  const cancelled = view.policy.cancelledEffective !== null;
   return (
     <div className="card mt-6 flex flex-wrap items-center justify-between gap-6 p-6">
       <div className="max-w-prose">
@@ -46,16 +48,14 @@ function AmountDue({ view }: { view: PolicyView }) {
             {lastAction.summary}. That {lastAction.premiumCents >= 0 ? "added" : "took off"}{" "}
             {formatCents(Math.abs(lastAction.premiumCents))}.
           </p>
-        ) : refund && view.policy.cancelledEffective ? (
-          <p className="mt-2">
-            Refund of {formatCents(view.totals.refundedCents)}{" "}
-            {view.refunds.every((r) => r.status !== "pending") ? "sent" : "on its way"} to your
-            original payment method.
-          </p>
+        ) : refunded && (cancelled || lastAction?.type === "credit_refunded") ? (
+          <p className="mt-2">{refunded}</p>
         ) : null}
         {balanceCents < 0 && (
           <p className="mt-2 text-muted">
-            This comes off your next charge, or your broker can refund it.
+            {cancelled
+              ? "Your broker can refund this to you."
+              : "This comes off your next charge, or your broker can refund it."}
           </p>
         )}
       </div>

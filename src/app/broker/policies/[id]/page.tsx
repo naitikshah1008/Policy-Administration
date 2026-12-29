@@ -72,8 +72,10 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
       {totals.balanceCents < 0 && (
         <div className="card mt-6 flex flex-wrap items-center justify-between gap-4 px-4 py-3">
           <p>
-            The customer has a credit of {formatCents(-totals.balanceCents)}. It will reduce their
-            next charge unless you refund it.
+            The customer has a credit of {formatCents(-totals.balanceCents)}.{" "}
+            {policy.cancelledEffective
+              ? "The policy is cancelled, so it needs to be refunded."
+              : "It will reduce their next charge unless you refund it."}
           </p>
           <ActionButton action={refundCreditAction} policyId={policy.id} busy="Refunding…">
             Refund {formatCents(-totals.balanceCents)}
@@ -108,6 +110,7 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
             today={businessToday()}
             balanceCents={totals.balanceCents}
             paidCents={totals.paidCents - totals.refundedCents}
+            pendingCents={totals.pendingCents}
             coverages={view.coverages.map((c) => ({
               id: c.id,
               code: c.code,

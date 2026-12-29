@@ -1,6 +1,7 @@
 import { formatDate } from "@/domain/dates";
 import { earnedPremium } from "@/domain/earned";
 import { formatCents } from "@/domain/money";
+import { ifCancelled } from "@/domain/wording";
 import type { PolicyView } from "@/server/queries";
 
 /** What cancelling today would do to the account, in one sentence. */
@@ -12,13 +13,11 @@ function outcome(view: PolicyView, unearnedCents: number): string {
       : `Cover ended on ${formatDate(cancelledEffective)}. Premium after that date has been returned.`;
   }
   if (view.status === "expired") return "The term is over, so all of the premium is earned.";
-  const after = view.totals.balanceCents - unearnedCents;
-  const when = view.status === "upcoming" ? "before it starts" : "today";
-  if (after < 0) return `If cancelled ${when}, ${formatCents(-after)} would be refunded.`;
-  if (after > 0) {
-    return `If cancelled ${when}, nothing would be refunded and ${formatCents(after)} would still be owed.`;
-  }
-  return `If cancelled ${when}, nothing would be refunded or owed.`;
+  return ifCancelled({
+    afterCents: view.totals.balanceCents - unearnedCents,
+    pendingCents: view.totals.pendingCents,
+    when: view.status === "upcoming" ? "before it starts" : "today",
+  });
 }
 
 export function EarnedPremium({ view, today }: { view: PolicyView; today: string }) {

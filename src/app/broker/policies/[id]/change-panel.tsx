@@ -14,6 +14,7 @@ import {
   validateCancellationDate,
   validateCoverageDate,
 } from "@/domain/premium";
+import { cancelNote } from "@/domain/wording";
 
 type Coverage = {
   id: string;
@@ -29,6 +30,7 @@ type Props = {
   today: string;
   balanceCents: number;
   paidCents: number;
+  pendingCents: number;
   coverages: Coverage[];
 };
 type Row = [label: string, cents: number, detail?: string];
@@ -336,6 +338,7 @@ function CancelForm({
   today,
   balanceCents,
   paidCents,
+  pendingCents,
   coverages,
   submitting,
 }: Props & { submitting: Submit }) {
@@ -355,12 +358,7 @@ function CancelForm({
     return {
       rows: [["Balance now", balanceCents] as Row, ...rows],
       after,
-      note:
-        after < 0
-          ? `${formatCents(-after)} will be refunded to the original payment method.`
-          : paidCents === 0
-            ? "Nothing has been paid, so there is nothing to refund."
-            : "Premium already used is still owed, so nothing is refunded.",
+      note: cancelNote({ afterCents: after, paidCents, pendingCents }),
     };
   });
   return (
