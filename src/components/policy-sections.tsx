@@ -303,10 +303,7 @@ function Row({
   );
 }
 
-/**
- * Newest first, with the current balance on top. Both roles see the same lines and the same
- * maths. Brokers also see ledger entries.
- */
+/** Both roles see the same lines and the same maths. Brokers also see ledger entries. */
 export function Statement({ view, broker = false }: { view: PolicyView; broker?: boolean }) {
   /** When a later correction replaced this charge, if one did. */
   const correctedOn = (line: Line) => {
@@ -317,7 +314,43 @@ export function Statement({ view, broker = false }: { view: PolicyView; broker?:
   };
   return (
     <div className="card overflow-hidden">
-      <div className="flex justify-between gap-4 border-b border-line bg-paper px-4 py-3 font-semibold">
+      <div className={`${GRID} hidden border-b border-line py-2 text-sm text-muted sm:grid`}>
+        <span>Recorded</span>
+        <span>Entry</span>
+        <span className="text-right">Amount</span>
+        <span className="text-right">Balance</span>
+      </div>
+      {groupCorrections(view.statement).map((row) => {
+        if (row.type === "entry") {
+          const line = row.entry;
+          return (
+            <Row
+              key={line.id}
+              line={line}
+              title={line.description}
+              detail={`Effective ${formatDate(line.effectiveDate)}${correctedOn(line)}`}
+              amountCents={line.amountCents}
+            >
+              <Explanation line={line} view={view} broker={broker} />
+            </Row>
+          );
+        }
+        const { reversal, charge, netCents } = row;
+        const days = daysBetween(charge.effectiveDate, reversal.effectiveDate);
+        const name = view.coverages.find((c) => c.id === charge.coverageId)?.name ?? "Coverage";
+        return (
+          <Row
+            key={charge.id}
+            line={charge}
+            title={`Correction: ${name} began ${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"} ${days > 0 ? "earlier" : "later"}`}
+            detail={`${formatCents(-reversal.amountCents)} charge replaced by ${formatCents(charge.amountCents)}${correctedOn(charge)}`}
+            amountCents={netCents}
+          >
+            <CorrectionExplanation {...{ reversal, charge, netCents, broker }} />
+          </Row>
+        );
+      })}
+      <div className="flex justify-between gap-4 border-t border-line bg-paper px-4 py-3 font-semibold">
         <span>
           {view.totals.balanceCents > 0
             ? "Balance due"
@@ -327,44 +360,6 @@ export function Statement({ view, broker = false }: { view: PolicyView; broker?:
         </span>
         <span className="money">{formatCents(Math.abs(view.totals.balanceCents))}</span>
       </div>
-      <div className={`${GRID} hidden border-b border-line py-2 text-sm text-muted sm:grid`}>
-        <span>Recorded</span>
-        <span>Entry</span>
-        <span className="text-right">Amount</span>
-        <span className="text-right">Balance after</span>
-      </div>
-      {groupCorrections(view.statement)
-        .toReversed()
-        .map((row) => {
-          if (row.type === "entry") {
-            const line = row.entry;
-            return (
-              <Row
-                key={line.id}
-                line={line}
-                title={line.description}
-                detail={`Effective ${formatDate(line.effectiveDate)}${correctedOn(line)}`}
-                amountCents={line.amountCents}
-              >
-                <Explanation line={line} view={view} broker={broker} />
-              </Row>
-            );
-          }
-          const { reversal, charge, netCents } = row;
-          const days = daysBetween(charge.effectiveDate, reversal.effectiveDate);
-          const name = view.coverages.find((c) => c.id === charge.coverageId)?.name ?? "Coverage";
-          return (
-            <Row
-              key={charge.id}
-              line={charge}
-              title={`Correction: ${name} began ${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"} ${days > 0 ? "earlier" : "later"}`}
-              detail={`${formatCents(-reversal.amountCents)} charge replaced by ${formatCents(charge.amountCents)}${correctedOn(charge)}`}
-              amountCents={netCents}
-            >
-              <CorrectionExplanation {...{ reversal, charge, netCents, broker }} />
-            </Row>
-          );
-        })}
     </div>
   );
 }
@@ -372,7 +367,7 @@ export function Statement({ view, broker = false }: { view: PolicyView; broker?:
 export function History({ view }: { view: PolicyView }) {
   return (
     <ol className="card divide-y divide-line">
-      {view.actions.toReversed().map((a) => (
+      {[...view.actions].reverse().map((a) => (
         <li key={a.id} className="flex flex-wrap justify-between gap-x-6 gap-y-1 px-4 py-3">
           <div>
             <div className="font-medium">{a.summary}</div>

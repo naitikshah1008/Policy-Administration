@@ -35,7 +35,7 @@ export default async function AsOf({
 
   const then = knownOn(view, date);
   const now = knownOn(view, today);
-  const since = view.actions.filter((a) => businessToday(a.recordedAt) > date).toReversed();
+  const since = view.actions.filter((a) => businessToday(a.recordedAt) > date);
 
   const shortcuts = view.actions.flatMap((a) => {
     const day = businessToday(a.recordedAt);
