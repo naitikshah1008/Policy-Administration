@@ -61,7 +61,7 @@ real-world event. A payment cannot post twice, even if Stripe sends two differen
 | Part | Status |
 | --- | --- |
 | Card payments and refunds | **Live** in Stripe test mode, through Checkout and signed webhooks |
-| Bank payments | Built on the same Stripe flow. **Not yet tested against Stripe.** |
+| Bank payments | **Live** in Stripe test mode, shown as pending until the bank confirms |
 | Customer notices | **Live** through Resend, sent only to its test inboxes |
 | Delivery status in the app | Built on Resend webhooks. **Needs a public address, so it starts working once deployed.** |
 | Rates, limits and coverages | Made up for this project |
