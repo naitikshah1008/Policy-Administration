@@ -1,6 +1,6 @@
 # Policy Desk
 
-[![Checks](https://github.com/naitikshah1008/Policy-Administration/actions/workflows/checks.yml/badge.svg)](https://github.com/naitikshah1008/Policy-Administration/actions/workflows/checks.yml)
+[![Checks](https://github.com/naitikshah1008/Policy-Desk/actions/workflows/checks.yml/badge.svg)](https://github.com/naitikshah1008/Policy-Desk/actions/workflows/checks.yml)
 
 **Corgi work trial, Track 1: Policy administration.**
 
