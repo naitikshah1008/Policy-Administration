@@ -1,0 +1,395 @@
+"use client";
+
+import { type ReactNode, useActionState, useState } from "react";
+import { addCoverageAction, cancelAction, correctDateAction, type FormState } from "@/app/actions";
+import { FormMessage } from "@/components/form";
+import { daysBetween, formatDate } from "@/domain/dates";
+import { formatCents, parseDollars } from "@/domain/money";
+import {
+  ADD_ON_COVERAGES,
+  type AddOnCode,
+  cancelCoverage,
+  prorate,
+  type Term,
+  validateCancellationDate,
+  validateCoverageDate,
+} from "@/domain/premium";
+
+type Coverage = {
+  id: string;
+  code: string;
+  name: string;
+  annualCents: number;
+  effectiveFrom: string;
+  chargedCents: number;
+};
+type Props = {
+  policyId: string;
+  term: Term;
+  today: string;
+  balanceCents: number;
+  paidCents: number;
+  coverages: Coverage[];
+};
+type Row = [label: string, cents: number, detail?: string];
+type Submit = { state: FormState; run: (form: FormData) => void; pending: boolean };
+
+const TABS = { add: "Add coverage", correct: "Correct a start date", cancel: "Cancel policy" };
+type Tab = keyof typeof TABS;
+
+const signed = (cents: number) => (cents > 0 ? `+${formatCents(cents)}` : formatCents(cents));
+const balanceLabel = (cents: number) =>
+  cents < 0 ? "Credit after this" : "Balance due after this";
+
+/** The same functions price the preview and the real change, so they cannot disagree. */
+function preview(build: () => { rows: Row[]; after: number; note?: string }) {
+  try {
+    return build();
+  } catch (error) {
+    return { problem: error instanceof Error ? error.message : "Check the values." };
+  }
+}
+
+function Preview({ result }: { result: ReturnType<typeof preview> }) {
+  if ("problem" in result) return <p className="text-muted">{result.problem}</p>;
+  return (
+    <div>
+      <h3 className="mb-2 text-sm font-medium text-muted">What this will do</h3>
+      <dl className="space-y-2">
+        {result.rows.map(([label, cents, detail]) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt>
+              {label}
+              {detail && <span className="block text-sm text-muted">{detail}</span>}
+            </dt>
+            <dd className="money">{signed(cents)}</dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-4 border-t border-line pt-2 font-semibold">
+          <dt>{balanceLabel(result.after)}</dt>
+          <dd className="money">{formatCents(Math.abs(result.after))}</dd>
+        </div>
+      </dl>
+      {result.note && <p className="mt-3 text-sm text-muted">{result.note}</p>}
+    </div>
+  );
+}
+
+function ChangeForm({
+  submitting: { state, run, pending },
+  policyId,
+  result,
+  submit,
+  danger,
+  children,
+}: {
+  submitting: Submit;
+  policyId: string;
+  result: ReturnType<typeof preview>;
+  submit: string;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <form action={run} className="grid gap-8 p-5 md:grid-cols-2">
+      <input type="hidden" name="policyId" value={policyId} />
+      <div className="space-y-4">{children}</div>
+      <div className="flex flex-col justify-between gap-5">
+        <Preview result={result} />
+        <div>
+          <button
+            type="submit"
+            className={`btn ${danger ? "btn-danger" : "btn-primary"}`}
+            disabled={pending || "problem" in result}
+          >
+            {pending ? "Saving…" : submit}
+          </button>
+          <FormMessage state={state} />
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function AddForm({
+  policyId,
+  term,
+  today,
+  balanceCents,
+  coverages,
+  submitting,
+}: Props & { submitting: Submit }) {
+  const available = (Object.keys(ADD_ON_COVERAGES) as AddOnCode[]).filter(
+    (code) => !coverages.some((c) => c.code === code),
+  );
+  const [code, setCode] = useState(available[0]);
+  const [annual, setAnnual] = useState<string | null>(null);
+  const [date, setDate] = useState(today > term.start && today < term.end ? today : term.start);
+  // After adding a coverage it leaves the list, so fall back to the next one.
+  const chosen = code && available.includes(code) ? code : available[0];
+  if (!chosen) return <p className="p-5 text-muted">Every available coverage is on this policy.</p>;
+  const premium = annual ?? formatCents(ADD_ON_COVERAGES[chosen].annualCents).replace("$", "");
+  const result = preview(() => {
+    const cents = parseDollars(premium);
+    if (!cents) throw new Error("Enter an annual premium.");
+    validateCoverageDate(term, date);
+    const calc = prorate(cents, term, date, term.end);
+    return {
+      rows: [
+        ["Balance now", balanceCents],
+        [
+          ADD_ON_COVERAGES[chosen].label,
+          calc.amountCents,
+          `${formatCents(cents)} × ${calc.days} of ${calc.yearDays} days`,
+        ],
+      ],
+      after: balanceCents + calc.amountCents,
+    };
+  });
+  return (
+    <ChangeForm submitting={submitting} policyId={policyId} result={result} submit="Add coverage">
+      <div>
+        <label className="label" htmlFor="code">
+          Coverage
+        </label>
+        <select
+          id="code"
+          name="code"
+          className="field"
+          value={chosen}
+          onChange={(e) => {
+            setCode(e.target.value as AddOnCode);
+            setAnnual(null);
+          }}
+        >
+          {available.map((key) => (
+            <option key={key} value={key}>
+              {ADD_ON_COVERAGES[key].label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="add-annual">
+          Annual premium ($)
+        </label>
+        <input
+          id="add-annual"
+          name="annual"
+          inputMode="decimal"
+          className="field"
+          value={premium}
+          onChange={(e) => setAnnual(e.target.value)}
+        />
+      </div>
+      <div>
+        <label className="label" htmlFor="add-date">
+          Takes effect
+        </label>
+        <input
+          id="add-date"
+          name="effectiveFrom"
+          type="date"
+          required
+          className="field"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      </div>
+    </ChangeForm>
+  );
+}
+
+function CorrectForm({
+  policyId,
+  term,
+  balanceCents,
+  coverages,
+  submitting,
+}: Props & { submitting: Submit }) {
+  const choices = coverages.filter((c) => c.code !== "general-liability");
+  const [id, setId] = useState(choices[0]?.id);
+  const coverage = choices.find((c) => c.id === id) ?? choices[0];
+  const [date, setDate] = useState(coverage?.effectiveFrom ?? "");
+  if (!coverage) {
+    return (
+      <p className="p-5 text-muted">
+        Only added coverage can be corrected, and this policy has none yet.
+      </p>
+    );
+  }
+  const result = preview(() => {
+    validateCoverageDate(term, date);
+    if (date === coverage.effectiveFrom) throw new Error("Choose the date coverage really began.");
+    const calc = prorate(coverage.annualCents, term, date, term.end);
+    const shift = daysBetween(date, coverage.effectiveFrom);
+    const days = Math.abs(shift);
+    return {
+      rows: [
+        ["Balance now", balanceCents],
+        [
+          "Reverse the current charge",
+          -coverage.chargedCents,
+          `From ${formatDate(coverage.effectiveFrom)}`,
+        ],
+        [
+          "Charge from the correct date",
+          calc.amountCents,
+          `${formatCents(coverage.annualCents)} × ${calc.days} of ${calc.yearDays} days`,
+        ],
+      ],
+      after: balanceCents - coverage.chargedCents + calc.amountCents,
+      note: `Coverage begins ${days} ${days === 1 ? "day" : "days"} ${shift > 0 ? "earlier" : "later"}. The original charge stays on the statement.`,
+    };
+  });
+  return (
+    <ChangeForm submitting={submitting} policyId={policyId} result={result} submit="Correct date">
+      <div>
+        <label className="label" htmlFor="coverageId">
+          Coverage
+        </label>
+        <select
+          id="coverageId"
+          name="coverageId"
+          className="field"
+          value={coverage.id}
+          onChange={(e) => {
+            setId(e.target.value);
+            setDate(choices.find((c) => c.id === e.target.value)?.effectiveFrom ?? "");
+          }}
+        >
+          {choices.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-sm text-muted">
+          Recorded from {formatDate(coverage.effectiveFrom)}
+        </p>
+      </div>
+      <div>
+        <label className="label" htmlFor="correct-date">
+          Correct start date
+        </label>
+        <input
+          id="correct-date"
+          name="effectiveFrom"
+          type="date"
+          required
+          className="field"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      </div>
+      <Reason id="correct-reason" hint="The customer sees this." />
+    </ChangeForm>
+  );
+}
+
+function CancelForm({
+  policyId,
+  term,
+  today,
+  balanceCents,
+  paidCents,
+  coverages,
+  submitting,
+}: Props & { submitting: Submit }) {
+  const [date, setDate] = useState(today > term.start && today < term.end ? today : term.start);
+  const result = preview(() => {
+    validateCancellationDate(term, date);
+    const rows = coverages.map((c): Row => {
+      const calc = cancelCoverage(c, term, date);
+      const { days } = calc.earned;
+      return [
+        `${c.name}, unused`,
+        -calc.returnCents,
+        `${days} ${days === 1 ? "day" : "days"} used`,
+      ];
+    });
+    const after = rows.reduce((sum, [, cents]) => sum + cents, balanceCents);
+    return {
+      rows: [["Balance now", balanceCents] as Row, ...rows],
+      after,
+      note:
+        after < 0
+          ? `${formatCents(-after)} will be refunded to the original payment method.`
+          : paidCents === 0
+            ? "Nothing has been paid, so there is nothing to refund."
+            : "Premium already used is still owed, so nothing is refunded.",
+    };
+  });
+  return (
+    <ChangeForm
+      submitting={submitting}
+      policyId={policyId}
+      result={result}
+      submit="Cancel policy"
+      danger
+    >
+      <div>
+        <label className="label" htmlFor="cancel-date">
+          Cover ends
+        </label>
+        <input
+          id="cancel-date"
+          name="effectiveDate"
+          type="date"
+          required
+          className="field"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      </div>
+      <Reason id="cancel-reason" hint="The customer sees this. Cancelling cannot be undone." />
+    </ChangeForm>
+  );
+}
+
+function useSubmit(action: (state: FormState, form: FormData) => Promise<FormState>): Submit {
+  const [state, run, pending] = useActionState(action, {});
+  return { state, run, pending };
+}
+
+function Reason({ id, hint }: { id: string; hint: string }) {
+  return (
+    <div>
+      <label className="label" htmlFor={id}>
+        Reason
+      </label>
+      <input id={id} name="reason" required maxLength={200} className="field" />
+      <p className="mt-1 text-sm text-muted">{hint}</p>
+    </div>
+  );
+}
+
+export function ChangePanel(props: Props) {
+  const [tab, setTab] = useState<Tab>("add");
+  // Held here so a confirmation survives the form reset below.
+  const add = useSubmit(addCoverageAction);
+  const correct = useSubmit(correctDateAction);
+  const cancel = useSubmit(cancelAction);
+  // Remount a form when the policy changes, so it starts from the new figures.
+  const version = props.coverages.map((c) => c.id + c.effectiveFrom).join();
+  return (
+    <div className="card">
+      <div className="flex flex-wrap gap-1 border-b border-line p-2">
+        {(Object.keys(TABS) as Tab[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+            className={`btn ${tab === key ? "bg-brand-tint text-brand" : "hover:bg-paper"}`}
+          >
+            {TABS[key]}
+          </button>
+        ))}
+      </div>
+      {tab === "add" && <AddForm key={version} {...props} submitting={add} />}
+      {tab === "correct" && <CorrectForm key={version} {...props} submitting={correct} />}
+      {tab === "cancel" && <CancelForm key={version} {...props} submitting={cancel} />}
+    </div>
+  );
+}
