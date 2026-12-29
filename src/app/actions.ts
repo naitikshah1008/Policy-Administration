@@ -46,15 +46,20 @@ function dollars(form: FormData, name: string): number {
 }
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
-  const db = await getDb();
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, text(form, "email").toLowerCase()));
-  if (!user || !verifyPassword(String(form.get("password") ?? ""), user.passwordHash)) {
-    return { error: "That email and password do not match." };
+  try {
+    const db = await getDb();
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, text(form, "email").toLowerCase()));
+    if (!user || !verifyPassword(String(form.get("password") ?? ""), user.passwordHash)) {
+      return { error: "That email and password do not match." };
+    }
+    await startSession(user.id);
+  } catch (error) {
+    console.error(error);
+    return { error: "Sign-in is not working right now. Try again in a minute." };
   }
-  await startSession(user.id);
   redirect("/");
 }
 
