@@ -62,6 +62,7 @@ export async function startPayment(db: Db, policyId: string, origin: string): Pr
         allowed_payment_method_types: ["card", "us_bank_account"],
         // Link asks for a phone number and adds Klarna, neither of which we need.
         wallet_options: { link: { display: "never" } },
+        branding_settings: { display_name: "Policy Desk" },
         client_reference_id: payment.id,
         line_items: [
           {
