@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "./db";
-import { providerEvents } from "./schema";
+import { policies, providerEvents } from "./schema";
 
 /**
  * Handles a provider event at most once. The event row and its effects commit
@@ -23,7 +23,14 @@ export async function handleOnce(
       .returning({ deliveries: providerEvents.deliveries, outcome: providerEvents.outcome });
     if (row && row.deliveries > 1) return { duplicate: true, outcome: row.outcome };
     const result = await apply(tx);
-    await tx.update(providerEvents).set(result).where(eq(providerEvents.id, event.id));
+    // One sandbox can serve several copies of the app, so an event may name a policy we do not have.
+    const [known] = result.policyId
+      ? await tx.select({ id: policies.id }).from(policies).where(eq(policies.id, result.policyId))
+      : [];
+    await tx
+      .update(providerEvents)
+      .set({ ...result, policyId: known?.id })
+      .where(eq(providerEvents.id, event.id));
     return { duplicate: false, outcome: result.outcome };
   });
 }

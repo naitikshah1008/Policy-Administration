@@ -168,6 +168,9 @@ export async function handleStripeEvent(db: Db, event: Stripe.Event) {
         case "checkout.session.async_payment_failed":
         case "checkout.session.expired": {
           const session = event.data.object;
+          if (!session.client_reference_id) {
+            return { outcome: "Ignored: not ours", objectId: session.id };
+          }
           const status =
             event.type === "checkout.session.expired"
               ? "expired"

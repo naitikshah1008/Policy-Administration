@@ -129,6 +129,19 @@ describe("Stripe webhook", () => {
     expect(await db.select().from(providerEvents).where(eq(providerEvents.id, id))).toHaveLength(0);
   });
 
+  it("accepts and ignores events about another copy of the app", async () => {
+    const elsewhere = "11111111-1111-4111-8111-111111111111";
+    const foreign = {
+      ...session("paid"),
+      client_reference_id: elsewhere,
+      metadata: { policyId: elsewhere },
+    };
+    expect((await send("checkout.session.completed", foreign)).status).toBe(200);
+    const noReference = { ...session("paid"), client_reference_id: null, metadata: {} };
+    expect((await send("checkout.session.completed", noReference)).status).toBe(200);
+    expect(await receivableBalance(db, policyId)).toBe(730_000);
+  });
+
   it("settles a refund once", async () => {
     await send("checkout.session.completed", session("paid"));
     await cancelPolicy(

@@ -1,6 +1,8 @@
 import path from "node:path";
+import { rootCertificates } from "node:tls";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
+import { SUPABASE_ROOT_CA } from "./supabase-ca";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -20,10 +22,22 @@ export async function openLocalDb(dataDir?: string): Promise<Db> {
   return db as unknown as Db;
 }
 
+/** Encrypted, and checked against a known certificate, for any database not on this machine. */
+export function hostedConnection(databaseUrl: string) {
+  const url = new URL(databaseUrl);
+  // A sslmode in the address would silently replace the settings below.
+  url.searchParams.delete("sslmode");
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  return {
+    connectionString: url.toString(),
+    ssl: local ? false : { ca: [...rootCertificates, SUPABASE_ROOT_CA] },
+  };
+}
+
 async function openHostedDb(url: string): Promise<Db> {
   const { Pool } = await import("pg");
   const { drizzle } = await import("drizzle-orm/node-postgres");
-  return drizzle(new Pool({ connectionString: url, max: 5 }), { schema }) as unknown as Db;
+  return drizzle(new Pool({ ...hostedConnection(url), max: 5 }), { schema }) as unknown as Db;
 }
 
 const cache = globalThis as unknown as { appDb?: Promise<Db> };
