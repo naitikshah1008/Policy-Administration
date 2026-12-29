@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { type AppRecord, reconcile, type StripeRecord } from "@/domain/reconcile";
-import { openLocalDb } from "@/server/db";
+import { type Db, openLocalDb } from "@/server/db";
 import { applyPaymentUpdate } from "@/server/payments";
 import { cancelPolicy, issuePolicy } from "@/server/policy-service";
 import { applyRefundUpdate } from "@/server/refunds";
@@ -86,8 +86,12 @@ describe("comparing with Stripe", () => {
   });
 });
 
+let db: Db;
+beforeAll(async () => {
+  db = await openLocalDb();
+});
+
 it("reads payments and refunds from the ledger's cash entries", async () => {
-  const db = await openLocalDb();
   const [customer] = await db
     .insert(customers)
     .values({ name: "Test Co", contactName: "Pat", email: "pat@example.com" })
