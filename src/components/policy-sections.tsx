@@ -1,6 +1,8 @@
-import { formatDate } from "@/domain/dates";
+import type { ReactNode } from "react";
+import { daysBetween, formatDate } from "@/domain/dates";
 import { formatCents } from "@/domain/money";
 import type { ProrataCalc } from "@/domain/premium";
+import { groupCorrections } from "@/domain/statement";
 import type { PolicyView } from "@/server/queries";
 import { Badge, MoneyBadge } from "./ui";
 
@@ -87,6 +89,92 @@ const ACCOUNT_LABEL = {
 
 type Line = PolicyView["statement"][number];
 
+function Cause({ line }: { line: Line }) {
+  if (!line.action) return null;
+  return (
+    <p>
+      {line.action.summary}. Recorded {recordedOn(line.action.recordedAt)} by{" "}
+      {line.action.actorName}.
+      {line.action.reason && <span className="block text-muted">Reason: {line.action.reason}</span>}
+    </p>
+  );
+}
+
+function LedgerEntries({ title, postings }: { title: string; postings: Line["postings"] }) {
+  return (
+    <table className="w-full max-w-sm">
+      <caption className="pb-1 text-left text-muted">{title}</caption>
+      <tbody>
+        {postings.map((p) => (
+          <tr key={p.id}>
+            <td>{ACCOUNT_LABEL[p.account]}</td>
+            <td className="money text-right">{signed(p.amountCents)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function CorrectionExplanation({
+  reversal,
+  charge,
+  netCents,
+  broker,
+}: {
+  reversal: Line;
+  charge: Line;
+  netCents: number;
+  broker: boolean;
+}) {
+  const before = reversal.calc?.kind === "prorata" ? reversal.calc : null;
+  const after = charge.calc?.kind === "prorata" ? charge.calc : null;
+  if (!before || !after) return null;
+  const extraDays = after.days - before.days;
+  const parts = [
+    { label: "Earlier charge taken off", line: reversal, calc: before },
+    { label: "Charged from the correct date", line: charge, calc: after },
+  ];
+  return (
+    <div className="grid gap-6 border-t border-line bg-paper px-4 py-4 text-sm md:grid-cols-2">
+      <div>
+        <h3 className="mb-3 font-semibold">Where this amount comes from</h3>
+        <dl className="space-y-3">
+          {parts.map(({ label, line, calc }) => (
+            <div key={line.id} className="flex justify-between gap-4">
+              <dt>
+                {label}
+                <span className="block text-muted">
+                  {formatDate(calc.from)} to {formatDate(calc.to)}: {formatCents(calc.annualCents)}{" "}
+                  × {calc.days} of {calc.yearDays} days
+                </span>
+              </dt>
+              <dd className="money">{signed(line.amountCents)}</dd>
+            </div>
+          ))}
+          <div className="flex justify-between gap-4 border-t border-line pt-3 font-semibold">
+            <dt>
+              Difference, {Math.abs(extraDays)} {extraDays > 0 ? "more" : "fewer"}{" "}
+              {Math.abs(extraDays) === 1 ? "day" : "days"}
+            </dt>
+            <dd className="money">{signed(netCents)}</dd>
+          </div>
+        </dl>
+      </div>
+      <div className="space-y-3">
+        <h3 className="font-semibold">What caused it</h3>
+        <Cause line={charge} />
+        {broker && (
+          <>
+            <LedgerEntries title="Ledger entries: earlier charge" postings={reversal.postings} />
+            <LedgerEntries title="Ledger entries: correct charge" postings={charge.postings} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Explanation({ line, view, broker }: { line: Line; view: PolicyView; broker: boolean }) {
   const { calc } = line;
   const settled = view.settlements.find((s) => s.refundId && s.refundId === line.refundId);
@@ -98,7 +186,7 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
         {calc?.kind === "prorata" && line.kind !== "reversal" && <ProrataMath calc={calc} />}
         {calc?.kind === "prorata" && line.kind === "reversal" && (
           <>
-            <p>This undoes the earlier charge in full. The corrected charge is on the next line.</p>
+            <p>This undoes the earlier charge in full.</p>
             <p className="text-muted">
               Earlier charge: {formatCents(calc.annualCents)} a year × {calc.days} of{" "}
               {calc.yearDays} days = {formatCents(calc.amountCents)}
@@ -132,15 +220,7 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
       </div>
       <div className="space-y-3">
         <h3 className="font-semibold">What caused it</h3>
-        {line.action && (
-          <p>
-            {line.action.summary}. Recorded {recordedOn(line.action.recordedAt)} by{" "}
-            {line.action.actorName}.
-            {line.action.reason && (
-              <span className="block text-muted">Reason: {line.action.reason}</span>
-            )}
-          </p>
-        )}
+        <Cause line={line} />
         {line.payment && (
           <p className="break-all">
             {provider} payment {line.payment.paymentIntentId ?? line.payment.id}
@@ -152,17 +232,10 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
           </p>
         )}
         {broker && (
-          <table className="w-full max-w-sm">
-            <caption className="pb-1 text-left text-muted">Ledger entries</caption>
-            <tbody>
-              {[...line.postings, ...(settled?.postings ?? [])].map((p) => (
-                <tr key={p.id}>
-                  <td>{ACCOUNT_LABEL[p.account]}</td>
-                  <td className="money text-right">{signed(p.amountCents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <LedgerEntries
+            title="Ledger entries"
+            postings={[...line.postings, ...(settled?.postings ?? [])]}
+          />
         )}
       </div>
     </div>
@@ -172,8 +245,54 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
 const GRID =
   "grid grid-cols-[1fr_auto] gap-x-4 px-4 sm:grid-cols-[6.5rem_1fr_7.5rem_7.5rem] sm:items-center";
 
+function Row({
+  line,
+  title,
+  detail,
+  amountCents,
+  children,
+}: {
+  line: Line;
+  title: string;
+  detail: ReactNode;
+  amountCents: number;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group border-b border-line last:border-0">
+      <summary className={`${GRID} cursor-pointer list-none py-3 hover:bg-paper`}>
+        <span className="col-span-2 text-sm text-muted sm:col-span-1">
+          {recordedOn(line.postedAt)}
+        </span>
+        <span>
+          <span className="font-medium">{title}</span>
+          <span className="block text-sm text-muted">
+            {detail} ·{" "}
+            <span className="underline underline-offset-2 group-open:hidden">Explain</span>
+            <span className="hidden underline underline-offset-2 group-open:inline">Hide</span>
+          </span>
+        </span>
+        <span className={`money text-right ${amountCents < 0 ? "text-brand" : ""}`}>
+          {signed(amountCents)}
+        </span>
+        <span className="money hidden text-right font-medium sm:inline">
+          {formatCents(line.balanceCents)}
+        </span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 /** Both roles see the same lines and the same maths. Brokers also see ledger entries. */
 export function Statement({ view, broker = false }: { view: PolicyView; broker?: boolean }) {
+  /** When a later correction replaced this charge, if one did. */
+  const correctedOn = (line: Line) => {
+    const reversal = view.statement.find((l) => l.reversesId === line.id);
+    if (!reversal) return "";
+    const again = line.kind === "corrected_charge" ? " again" : "";
+    return `, corrected${again} ${recordedOn(reversal.postedAt)}`;
+  };
   return (
     <div className="card overflow-hidden">
       <div className={`${GRID} hidden border-b border-line py-2 text-sm text-muted sm:grid`}>
@@ -182,30 +301,36 @@ export function Statement({ view, broker = false }: { view: PolicyView; broker?:
         <span className="text-right">Amount</span>
         <span className="text-right">Balance</span>
       </div>
-      {view.statement.map((line) => (
-        <details key={line.id} className="group border-b border-line last:border-0">
-          <summary className={`${GRID} cursor-pointer list-none py-3 hover:bg-paper`}>
-            <span className="col-span-2 text-sm text-muted sm:col-span-1">
-              {recordedOn(line.postedAt)}
-            </span>
-            <span>
-              <span className="font-medium">{line.description}</span>
-              <span className="block text-sm text-muted">
-                Effective {formatDate(line.effectiveDate)} ·{" "}
-                <span className="underline underline-offset-2 group-open:hidden">Explain</span>
-                <span className="hidden underline underline-offset-2 group-open:inline">Hide</span>
-              </span>
-            </span>
-            <span className={`money text-right ${line.amountCents < 0 ? "text-brand" : ""}`}>
-              {signed(line.amountCents)}
-            </span>
-            <span className="money hidden text-right font-medium sm:inline">
-              {formatCents(line.balanceCents)}
-            </span>
-          </summary>
-          <Explanation line={line} view={view} broker={broker} />
-        </details>
-      ))}
+      {groupCorrections(view.statement).map((row) => {
+        if (row.type === "entry") {
+          const line = row.entry;
+          return (
+            <Row
+              key={line.id}
+              line={line}
+              title={line.description}
+              detail={`Effective ${formatDate(line.effectiveDate)}${correctedOn(line)}`}
+              amountCents={line.amountCents}
+            >
+              <Explanation line={line} view={view} broker={broker} />
+            </Row>
+          );
+        }
+        const { reversal, charge, netCents } = row;
+        const days = daysBetween(charge.effectiveDate, reversal.effectiveDate);
+        const name = view.coverages.find((c) => c.id === charge.coverageId)?.name ?? "Coverage";
+        return (
+          <Row
+            key={charge.id}
+            line={charge}
+            title={`Correction: ${name} began ${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"} ${days > 0 ? "earlier" : "later"}`}
+            detail={`${formatCents(-reversal.amountCents)} charge replaced by ${formatCents(charge.amountCents)}${correctedOn(charge)}`}
+            amountCents={netCents}
+          >
+            <CorrectionExplanation {...{ reversal, charge, netCents, broker }} />
+          </Row>
+        );
+      })}
       <div className="flex justify-between gap-4 border-t border-line bg-paper px-4 py-3 font-semibold">
         <span>
           {view.totals.balanceCents > 0

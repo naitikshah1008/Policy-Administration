@@ -17,8 +17,9 @@ paid, and the extra coverage was recorded three weeks ago.
 1. Sign in as the **broker** and open **Harbor & Pine Cafe**.
 2. Under **Make a change**, choose **Correct a start date**. Move liquor liability one week
    earlier and give a reason. The preview shows the result before you save.
-3. The statement now shows the original charge, its reversal and the corrected charge. The balance
-   is **$70.00 due**. Open any line to see the calculation and ledger entries.
+3. The original charge stays on the statement, and a new line reads "Correction: Liquor liability
+   began 7 days earlier, +$70.00". Open it to see the earlier charge taken off, the correct charge
+   and the ledger entries behind both. The balance is **$70.00 due**.
 4. Sign in as the **policyholder** to see the same amount explained, and pay it.
 
 Demo accounts are offered on the sign-in page and defined in [`src/domain/demo.ts`](src/domain/demo.ts).
