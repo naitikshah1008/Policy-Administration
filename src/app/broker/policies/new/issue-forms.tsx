@@ -217,9 +217,20 @@ export function IssueForms({
         {customer.created && (
           <div aria-live="polite" className="rounded-md bg-brand-tint p-3 text-sm">
             <p className="font-medium">{customer.created.name} is ready and selected.</p>
-            <p className="mt-1">Their sign-in, shown only once:</p>
-            <p className="break-all font-mono">{customer.created.email}</p>
-            <p className="break-all font-mono">{customer.created.password}</p>
+            <p className="mt-1">
+              Give them these details to sign in and see their policy. The password is shown only
+              once.
+            </p>
+            <dl className="mt-2 space-y-1">
+              <div>
+                <dt className="text-muted">Email</dt>
+                <dd className="break-all font-mono">{customer.created.email}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Temporary password</dt>
+                <dd className="break-all font-mono">{customer.created.password}</dd>
+              </div>
+            </dl>
           </div>
         )}
       </form>
