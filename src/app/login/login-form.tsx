@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { signIn } from "@/app/actions";
 import { FormMessage } from "@/components/form";
-import { DEMO_BROKER, DEMO_PASSWORD, DEMO_POLICYHOLDER } from "@/domain/demo";
+import { DEMO_BROKER, DEMO_PASSWORD, DEMO_POLICYHOLDERS } from "@/domain/demo";
 
 export function LoginForm() {
   const [state, run, pending] = useActionState(signIn, {});
@@ -51,14 +51,17 @@ export function LoginForm() {
         </button>
         <FormMessage state={state} />
       </form>
-      <p className="mb-2 mt-6 text-sm text-muted">Fill in a demo account:</p>
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" className="btn btn-quiet" onClick={fill(DEMO_BROKER)}>
-          Broker
-        </button>
-        <button type="button" className="btn btn-quiet" onClick={fill(DEMO_POLICYHOLDER)}>
-          Policyholder
-        </button>
+      <p className="mb-2 mt-6 text-sm text-muted">Fill in a demo broker:</p>
+      <button type="button" className="btn btn-quiet w-full" onClick={fill(DEMO_BROKER)}>
+        {DEMO_BROKER.name}
+      </button>
+      <p className="mb-2 mt-5 text-sm text-muted">Or a demo policyholder:</p>
+      <div className="grid gap-2">
+        {DEMO_POLICYHOLDERS.map((p) => (
+          <button key={p.email} type="button" className="btn btn-quiet" onClick={fill(p)}>
+            {p.business}
+          </button>
+        ))}
       </div>
     </>
   );

@@ -16,6 +16,7 @@ import {
 import { endSession, requireBroker, requireOwnPolicy, startSession } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { requeueFailedNotices } from "@/server/email";
+import { originFrom } from "@/server/origin";
 import { flushOutbox } from "@/server/outbox";
 import { hashPassword, temporaryPassword, verifyPassword } from "@/server/passwords";
 import {
@@ -221,10 +222,7 @@ export async function pay(_: FormState, form: FormData): Promise<FormState> {
   await requireOwnPolicy(policyId);
   let url: string;
   try {
-    const h = await headers();
-    const host = h.get("host") ?? "localhost:3000";
-    const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-    url = await startPayment(await getDb(), policyId, process.env.APP_URL || `${proto}://${host}`);
+    url = await startPayment(await getDb(), policyId, originFrom(await headers()));
   } catch (error) {
     return toError(error);
   }

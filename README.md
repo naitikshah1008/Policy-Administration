@@ -7,24 +7,58 @@
 Brokers issue a commercial policy, change it, correct it and cancel it. Policyholders see their
 coverage, pay what is due, and can open any amount to see how it was worked out.
 
+- **[Open the live app](https://policy-desk-trial.vercel.app)**
 - [Decision log](DECISIONS.md)
 
 ## Try the debrief scenario
 
-The seed data stops just before the mistake is found: the policy and an extra coverage are both
-paid, and the extra coverage was recorded three weeks ago.
+Three demo customers are ready, each stopped just before the mistake is found: the policy and an
+extra coverage are both paid, and the extra coverage was recorded three weeks ago. If someone has
+already used one, pick another.
 
-1. Sign in as the **broker** and open **Harbor & Pine Cafe**.
+1. Sign in as the **broker** and open **Harbor & Pine Cafe**
+   (or Copper Kettle Bistro, or Lakeside Taproom).
 2. Under **Make a change**, choose **Correct a start date**. Move liquor liability one week
    earlier and give a reason. The preview shows the result before you save.
 3. The original charge stays on the statement, and a new line reads "Correction: Liquor liability
    began 7 days earlier, +$70.00". Open it to see the earlier charge taken off, the correct charge
    and the ledger entries behind both. The balance is **$70.00 due**.
-4. Sign in as the **policyholder** to see the same amount explained, and pay it.
+4. Sign in as **that customer** to see the same amount explained, and pay it.
 
-Demo accounts are offered on the sign-in page and defined in [`src/domain/demo.ts`](src/domain/demo.ts).
+The sign-in page fills in the demo accounts for you. They are defined in
+[`src/domain/demo.ts`](src/domain/demo.ts). To pay, use Stripe's test card `4242 4242 4242 4242` with
+any future date and any three digits.
 
 Try a later date instead: the customer gets a credit, which the broker can refund.
+
+## Pricing
+
+The rates are made up. The broker sees the suggested premium and can change it.
+
+**General liability**, per year = annual revenue ÷ $1,000 × rate × limit factor, with a minimum of
+$500.
+
+| Type of business | Rate per $1,000 of revenue |
+| --- | ---: |
+| Office / professional | $1.25 |
+| Retail store | $3.10 |
+| Restaurant | $5.00 |
+| Contractor | $7.80 |
+
+| Limit | Factor |
+| --- | ---: |
+| $1M per occurrence / $2M aggregate | 1.0 |
+| $2M per occurrence / $4M aggregate | 1.2 |
+
+For example, a restaurant with $1.46M of revenue and the lower limit pays 1,460 × $5.00 = **$7,300** a
+year.
+
+| Added coverage | Per year |
+| --- | ---: |
+| Liquor liability | $3,650 |
+| Hired and non-owned auto | $1,460 |
+| Damage to rented premises, higher limit | $547.50 |
+| Employee benefits liability | $292 |
 
 ## How the money works
 
@@ -75,7 +109,7 @@ uses.
 | Card payments and refunds | **Live** in Stripe test mode, through Checkout and signed webhooks |
 | Bank payments | **Live** in Stripe test mode, shown as pending until the bank confirms |
 | Customer notices | **Live** through Resend, sent only to its test inboxes |
-| Delivery status in the app | Built on Resend webhooks. **Needs a public address, so it starts working once deployed.** |
+| Email delivery status | **Live** on the deployed app, through signed Resend webhooks |
 | Rates, limits and coverages | Made up for this project |
 | Dates in the seed data | Backdated so the scenario starts three weeks in |
 | Customers | Fictional |

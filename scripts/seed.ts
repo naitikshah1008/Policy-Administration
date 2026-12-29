@@ -1,7 +1,7 @@
 import "./env";
 import { eq, sql } from "drizzle-orm";
 import { addDays, addYear, businessToday } from "../src/domain/dates";
-import { DEMO_BROKER, DEMO_PASSWORD, DEMO_POLICYHOLDER } from "../src/domain/demo";
+import { DEMO_BROKER, DEMO_PASSWORD, DEMO_POLICYHOLDERS } from "../src/domain/demo";
 import { ADD_ON_COVERAGES } from "../src/domain/premium";
 import { paymentProvider } from "../src/server/config";
 import { type Db, getDb } from "../src/server/db";
@@ -64,52 +64,52 @@ if (existing) {
 
 const passwordHash = hashPassword(DEMO_PASSWORD);
 await db.insert(users).values({ ...DEMO_BROKER, role: "broker", passwordHash });
-const [cafe] = await db
-  .insert(customers)
-  .values({
-    name: DEMO_POLICYHOLDER.business,
-    contactName: DEMO_POLICYHOLDER.name,
-    email: DEMO_POLICYHOLDER.email,
-  })
-  .returning();
-if (!cafe) throw new Error("Seed customer was not written");
-await db.insert(users).values({
-  email: DEMO_POLICYHOLDER.email,
-  name: DEMO_POLICYHOLDER.name,
-  role: "policyholder",
-  customerId: cafe.id,
-  passwordHash,
-});
 
 // The scenario in the brief, up to the point where the broker finds the mistake:
 // policy and extra coverage both paid, the coverage recorded three weeks ago.
+// The newest policy is listed first, so the first customer is created last.
 const today = businessToday();
 const startDate = addDays(today, -90);
-const policyId = await issuePolicy(
-  db,
-  DEMO_BROKER,
-  {
-    customerId: cafe.id,
-    limit: "1m-2m",
-    startDate,
-    endDate: addYear(startDate),
-    annualCents: 730_000,
-  },
-  daysAgo(90),
-);
-await payBalance(db, policyId, cafe.id, daysAgo(89));
-await addCoverage(
-  db,
-  DEMO_BROKER,
-  {
-    policyId,
-    code: "liquor",
-    annualCents: ADD_ON_COVERAGES.liquor.annualCents,
-    effectiveFrom: addDays(today, -21),
-  },
-  daysAgo(21),
-);
-await payBalance(db, policyId, cafe.id, daysAgo(20));
-await flushOutbox(db, policyId);
+for (const person of DEMO_POLICYHOLDERS.toReversed()) {
+  const [customer] = await db
+    .insert(customers)
+    .values({ name: person.business, contactName: person.name, email: person.email })
+    .returning();
+  if (!customer) throw new Error("Seed customer was not written");
+  await db.insert(users).values({
+    email: person.email,
+    name: person.name,
+    role: "policyholder",
+    customerId: customer.id,
+    passwordHash,
+  });
+  const policyId = await issuePolicy(
+    db,
+    DEMO_BROKER,
+    {
+      customerId: customer.id,
+      limit: "1m-2m",
+      startDate,
+      endDate: addYear(startDate),
+      annualCents: 730_000,
+    },
+    daysAgo(90),
+  );
+  await payBalance(db, policyId, customer.id, daysAgo(89));
+  await addCoverage(
+    db,
+    DEMO_BROKER,
+    {
+      policyId,
+      code: "liquor",
+      annualCents: ADD_ON_COVERAGES.liquor.annualCents,
+      effectiveFrom: addDays(today, -21),
+    },
+    daysAgo(21),
+  );
+  await payBalance(db, policyId, customer.id, daysAgo(20));
+  await flushOutbox(db, policyId);
+  console.log(`Created ${person.business}.`);
+}
 console.log(`Demo data created. Payments: ${paymentProvider()}.`);
 process.exit(0);
