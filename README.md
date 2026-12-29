@@ -57,6 +57,11 @@ balance is always the sum of the entries, never a stored number.
 **Repeated events.** Provider event ids are unique, and each journal has a unique key naming the
 real-world event. A payment cannot post twice, even if Stripe sends two different events about it.
 
+**Stripe check.** The broker's Stripe check page compares the cash in our ledger with Stripe's own
+records, both ways: money we recorded that Stripe does not have, and money Stripe has that we did
+not record. If a webhook was missed, one click records the result, using the same code the webhook
+uses.
+
 ## What is live and what is simulated
 
 | Part | Status |
@@ -86,7 +91,7 @@ it refuses to simulate payments unless `ALLOW_SIMULATED=1` is set.
 - Taxes, fees and broker commission.
 - Installments, claims and renewals.
 - Bank payments that are returned after they were confirmed, and card disputes.
-- An automatic daily check of the ledger against Stripe's balance.
+- Running the Stripe check automatically every day, with an alert if something does not match.
 
 ## Run it
 
@@ -114,4 +119,5 @@ before seeding.
 | `src/server/ledger.ts` | The only code that writes money |
 | `src/server/payments.ts`, `refunds.ts` | Apply provider results safely |
 | `src/server/stripe.ts`, `email.ts` | Stripe and Resend |
+| `src/server/stripe-check.ts` | Compares our ledger with Stripe's records |
 | `src/app` | Broker and policyholder screens, webhooks |

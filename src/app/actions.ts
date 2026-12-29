@@ -27,6 +27,7 @@ import {
 } from "@/server/policy-service";
 import { customers, users } from "@/server/schema";
 import { startPayment } from "@/server/stripe";
+import { updateFromStripe } from "@/server/stripe-check";
 
 export type FormState = { error?: string; done?: string };
 
@@ -197,6 +198,22 @@ export async function refundCreditAction(_: FormState, form: FormData): Promise<
 export async function retryOutbox(_: FormState, form: FormData): Promise<FormState> {
   const policyId = text(form, "policyId");
   return change(policyId, "Tried again.", (db) => requeueFailedNotices(db, policyId));
+}
+
+/** Records a result Stripe already has, for when its message never reached us. */
+export async function updateFromStripeAction(_: FormState, form: FormData): Promise<FormState> {
+  await requireBroker();
+  const stripeId = text(form, "stripeId");
+  if (!/^(pi|re|pyr)_\w+$/.test(stripeId)) return { error: "That is not a Stripe record." };
+  try {
+    const db = await getDb();
+    const policyId = await updateFromStripe(db, stripeId);
+    if (policyId) await flushOutbox(db, policyId);
+    revalidatePath("/broker/stripe-check");
+    return { done: "Updated." };
+  } catch (error) {
+    return toError(error);
+  }
 }
 
 export async function pay(_: FormState, form: FormData): Promise<FormState> {

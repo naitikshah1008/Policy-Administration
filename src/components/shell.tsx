@@ -27,6 +27,9 @@ export function Shell({
               <Link className="hover:underline" href="/broker">
                 Policies
               </Link>
+              <Link className="hover:underline" href="/broker/stripe-check">
+                Stripe check
+              </Link>
               <Link className="hover:underline" href="/broker/events">
                 Provider events
               </Link>

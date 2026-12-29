@@ -10,6 +10,9 @@ import { applyPaymentUpdate } from "./payments";
 import { applyRefundUpdate } from "./refunds";
 import { customers, payments, policies, refunds } from "./schema";
 
+/** Matches nothing, for a Stripe record that does not carry one of our ids. */
+const NO_RECORD = "00000000-0000-0000-0000-000000000000";
+
 let client: Stripe | undefined;
 
 export function stripe(): Stripe {
@@ -194,15 +197,8 @@ export async function handleStripeEvent(db: Db, event: Stripe.Event) {
           const intent = event.data.object;
           if (!intent.metadata.paymentId)
             return { outcome: "Ignored: not ours", objectId: intent.id };
-          const succeeded = event.type === "payment_intent.succeeded";
           return {
-            outcome: await applyPaymentUpdate(tx, {
-              paymentId: intent.metadata.paymentId,
-              status: succeeded ? "succeeded" : "failed",
-              amountCents: succeeded ? intent.amount_received : undefined,
-              paymentIntentId: intent.id,
-              failureMessage: intent.last_payment_error?.message,
-            }),
+            outcome: await applyStripePayment(tx, intent),
             policyId: intent.metadata.policyId,
             objectId: intent.id,
           };
@@ -224,10 +220,21 @@ export async function handleStripeEvent(db: Db, event: Stripe.Event) {
   );
 }
 
-function applyStripeRefund(tx: Db, refund: Stripe.Refund): Promise<string> {
+export function applyStripePayment(tx: Db, intent: Stripe.PaymentIntent): Promise<string> {
+  const succeeded = intent.status === "succeeded";
+  return applyPaymentUpdate(tx, {
+    paymentId: intent.metadata.paymentId ?? NO_RECORD,
+    status: succeeded ? "succeeded" : intent.status === "processing" ? "pending" : "failed",
+    amountCents: succeeded ? intent.amount_received : undefined,
+    paymentIntentId: intent.id,
+    failureMessage: intent.last_payment_error?.message,
+  });
+}
+
+export function applyStripeRefund(tx: Db, refund: Stripe.Refund): Promise<string> {
   const failed = refund.status === "failed" || refund.status === "canceled";
   return applyRefundUpdate(tx, {
-    refundId: refund.metadata?.refundId ?? "00000000-0000-0000-0000-000000000000",
+    refundId: refund.metadata?.refundId ?? NO_RECORD,
     status: failed ? "failed" : refund.status === "succeeded" ? "succeeded" : "pending",
     providerRefundId: refund.id,
     failureMessage: refund.failure_reason ?? undefined,

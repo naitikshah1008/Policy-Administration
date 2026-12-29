@@ -89,6 +89,7 @@ describe("Stripe webhook", () => {
     // A different event about the same payment must not post it again either.
     await send("payment_intent.succeeded", {
       id: `pi_${paymentId}`,
+      status: "succeeded",
       amount_received: 730_000,
       metadata: { paymentId, policyId },
     });

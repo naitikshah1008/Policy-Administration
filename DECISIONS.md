@@ -33,3 +33,7 @@ the correction in the scenario does not need one.
 
 **No cancellation corrections.** Once cancelled, a policy is closed. Undoing it means clawing back a
 refund that may already have been sent, which needs its own workflow.
+
+**A check against Stripe, not just trust in webhooks.** A webhook can be missed. The Stripe check
+page reads the ledger's cash entries and compares them with Stripe's records in both directions. It
+never edits the ledger to make the two agree. It can only record a result Stripe really has.
