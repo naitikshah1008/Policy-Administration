@@ -1,0 +1,12 @@
+/** Which services are real. Simulation is refused in production unless switched on deliberately. */
+export function paymentProvider(): "stripe" | "simulated" {
+  if (process.env.STRIPE_SECRET_KEY) return "stripe";
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_SIMULATED !== "1") {
+    throw new Error("STRIPE_SECRET_KEY is not set.");
+  }
+  return "simulated";
+}
+
+export function emailProvider(): "resend" | "simulated" {
+  return process.env.RESEND_API_KEY ? "resend" : "simulated";
+}
