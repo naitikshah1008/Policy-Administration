@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { refundCreditAction, retryOutbox } from "@/app/actions";
+import { EarnedPremium } from "@/components/earned-premium";
 import { ActionButton } from "@/components/form";
 import {
   CoverageTable,
@@ -95,6 +96,9 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
 
       <Section title="Coverage">
         <CoverageTable view={view} />
+      </Section>
+      <Section title="Premium earned so far">
+        <EarnedPremium view={view} today={businessToday()} />
       </Section>
       {!policy.cancelledEffective && (
         <Section title="Make a change">

@@ -52,6 +52,10 @@ is edited.
 rest. Anything still owed is taken off first. A Stripe refund belongs to one payment, so a large
 refund is spread over several payments, newest first.
 
+**Earned premium** is the part for days already covered. The broker's policy page splits each
+coverage into earned and not yet earned, using the same sums as cancellation, so "not yet earned" is
+always what cancelling today would return.
+
 **Ledger.** Each event is one balanced double entry, in whole cents. Postgres triggers refuse edits,
 deletes and unbalanced entries ([`0001_ledger_rules.sql`](drizzle/0001_ledger_rules.sql)). The
 balance is always the sum of the entries, never a stored number.

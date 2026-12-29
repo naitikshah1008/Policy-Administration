@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { addDays, daysBetween } from "@/domain/dates";
+import { earnedPremium } from "@/domain/earned";
 import { type Db, openLocalDb } from "@/server/db";
 import { receivableBalance } from "@/server/ledger";
 import { applyPaymentUpdate } from "@/server/payments";
@@ -11,6 +12,7 @@ import {
   issuePolicy,
   refundCredit,
 } from "@/server/policy-service";
+import { getPolicyView } from "@/server/queries";
 import { coverages, customers, payments, postings, refunds } from "@/server/schema";
 
 const START = "2027-01-01";
@@ -114,6 +116,15 @@ it("always owes premium minus payments, whatever order things happen in", async 
       );
       expect(returned, `seed ${seed}: refunded more than was paid`).toBeLessThanOrEqual(paid);
     }
+    const view = await getPolicyView(db, policyId);
+    if (!view) throw new Error("Policy not found");
+    const { chargedCents } = earnedPremium(
+      { ...view, cancelledEffective: view.policy.cancelledEffective },
+      START,
+    );
+    expect(chargedCents, `seed ${seed}: premium shown differs from the ledger`).toBe(
+      view.totals.premiumCents,
+    );
   }
   const [total] = await db.select({ t: sql<string>`sum(${postings.amountCents})` }).from(postings);
   expect(Number(total?.t)).toBe(0);
