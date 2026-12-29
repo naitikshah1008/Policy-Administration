@@ -9,6 +9,7 @@ coverage, pay what is due, and can open any amount to see how it was worked out.
 
 - **[Open the live app](https://policy-desk-trial.vercel.app)**
 - [Decision log](DECISIONS.md)
+- [Sandbox evidence for Stripe and Resend](evidence/README.md)
 
 ## Try the debrief scenario
 
