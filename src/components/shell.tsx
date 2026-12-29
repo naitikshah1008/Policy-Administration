@@ -31,7 +31,7 @@ export function Shell({
                 Stripe check
               </Link>
               <Link className="hover:underline" href="/broker/events">
-                Provider events
+                Stripe and Resend log
               </Link>
             </nav>
           )}

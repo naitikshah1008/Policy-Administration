@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { businessToday } from "../domain/dates";
 import { prorate } from "../domain/premium";
 import type { Db } from "./db";
@@ -184,9 +184,12 @@ export async function listEvents(db: Db) {
       receivedAt: providerEvents.receivedAt,
       policyId: providerEvents.policyId,
       policyNumber: policies.number,
+      status: sql<string | null>`${providerEvents.payload}->>'status'`,
+      emailSubject: notices.subject,
     })
     .from(providerEvents)
     .leftJoin(policies, eq(providerEvents.policyId, policies.id))
+    .leftJoin(notices, eq(providerEvents.objectId, notices.providerId))
     .orderBy(desc(providerEvents.receivedAt))
     .limit(200);
 }
