@@ -37,8 +37,9 @@ function AmountDue({ view }: { view: PolicyView }) {
           </p>
         ) : last?.status === "failed" && balanceCents > 0 ? (
           <p className="mt-2 text-bad">
-            Your last payment failed{last.failureMessage ? `: ${last.failureMessage}` : ""}. You
-            have not been charged.
+            Your last payment failed
+            {last.failureMessage ? `: ${last.failureMessage.replace(/\.$/, "")}` : ""}. You have not
+            been charged.
           </p>
         ) : lastAction?.type === "date_corrected" ? (
           <p className="mt-2">
