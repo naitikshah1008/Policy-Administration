@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #f4f6f4;
+  --color-surface: #ffffff;
+  --color-ink: #15201b;
+  --color-muted: #586660;
+  --color-line: #dce2dd;
+  --color-brand: #17553f;
+  --color-brand-dark: #0f3f2e;
+  --color-brand-tint: #e4efe9;
+  --color-due: #855000;
+  --color-due-tint: #fdf1d8;
+  --color-bad: #a32a20;
+  --color-bad-tint: #fbe9e6;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border border-line bg-surface;
+  }
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center rounded-md px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-dark;
+  }
+  .btn-quiet {
+    @apply border border-line bg-surface hover:bg-paper;
+  }
+  .btn-danger {
+    @apply bg-bad text-white hover:opacity-90;
+  }
+  .field {
+    @apply block min-h-10 w-full rounded-md border border-line bg-surface px-3 text-ink;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium;
+  }
+  .money {
+    @apply whitespace-nowrap tabular-nums;
+  }
+}
