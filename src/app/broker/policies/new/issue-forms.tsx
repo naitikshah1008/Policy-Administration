@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { createCustomer, issue } from "@/app/actions";
+import { type CustomerState, createCustomer, issue } from "@/app/actions";
 import { FormMessage } from "@/components/form";
 import { addYear, isIsoDate } from "@/domain/dates";
 import { formatCents, parseDollars } from "@/domain/money";
@@ -38,11 +38,22 @@ export function IssueForms({
   today: string;
   firstRequestId: string;
 }) {
-  const [customer, addCustomer, adding] = useActionState(createCustomer, {});
   const [state, run, pending] = useActionState(issue, {});
   // Sending the same form twice must not issue two policies. Changing anything makes it a new one.
   const [requestId, setRequestId] = useState(firstRequestId);
   const [customerId, setCustomerId] = useState("");
+  const [customer, addCustomer, adding] = useActionState(
+    async (previous: CustomerState, form: FormData) => {
+      const result = await createCustomer(previous, form);
+      if (result.created) {
+        // Replaces any customer already chosen, so the policy goes to the one just created.
+        setCustomerId(result.created.id);
+        setRequestId(crypto.randomUUID());
+      }
+      return result;
+    },
+    {},
+  );
   const [businessClass, setClass] = useState<BusinessClass>("restaurant");
   const [revenue, setRevenue] = useState("1,000,000");
   const [limit, setLimit] = useState<LimitOption>("1m-2m");
@@ -55,7 +66,6 @@ export function IssueForms({
     ? rateGeneralLiability({ businessClass, annualRevenueCents: revenueCents, limit })
     : null;
   const annual = override ?? (rated ? plain(rated) : "");
-  const selected = customerId || customer.created?.id || "";
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
@@ -74,7 +84,7 @@ export function IssueForms({
             name="customerId"
             className="field"
             required
-            value={selected}
+            value={customerId}
             onChange={(e) => setCustomerId(e.target.value)}
           >
             <option value="">Choose a customer</option>
