@@ -44,6 +44,9 @@ export default async function AsOf({
     if (a.type === "date_corrected") {
       return [{ day: within(addDays(day, -1)), label: "Day before the correction" }];
     }
+    if (a.type === "coverage_removed") {
+      return [{ day: within(addDays(day, -1)), label: "Day before the removal" }];
+    }
     if (a.type === "cancelled") {
       return [{ day: within(addDays(day, -1)), label: "Day before cancelling" }];
     }
@@ -58,7 +61,7 @@ export default async function AsOf({
   const covered = (known: typeof now, coverageId: string) => {
     const coverage = known.coverages.find((c) => c.id === coverageId);
     if (!coverage) return "Not recorded yet";
-    const until = known.cancelledFrom ? ` to ${formatDate(known.cancelledFrom)}` : "";
+    const until = coverage.endedEarly ? ` to ${formatDate(coverage.endedEarly)}` : "";
     return `From ${formatDate(coverage.effectiveFrom)}${until}, ${formatCents(coverage.premiumCents)}`;
   };
   const rows: { label: string; before: ReactNode; after: ReactNode; changed: boolean }[] = [

@@ -43,7 +43,7 @@ function AmountDue({ view }: { view: PolicyView }) {
             {last.failureMessage ? `: ${last.failureMessage.replace(/\.$/, "")}` : ""}. You have not
             been charged.
           </p>
-        ) : lastAction?.type === "date_corrected" ? (
+        ) : lastAction?.type === "date_corrected" || lastAction?.type === "coverage_removed" ? (
           <p className="mt-2">
             {lastAction.summary}. That {lastAction.premiumCents >= 0 ? "added" : "took off"}{" "}
             {formatCents(Math.abs(lastAction.premiumCents))}.

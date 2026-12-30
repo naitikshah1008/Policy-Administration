@@ -1,0 +1,1 @@
+ALTER TABLE "coverage_versions" ADD COLUMN "effective_to" date;

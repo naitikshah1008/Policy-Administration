@@ -1,5 +1,5 @@
 import { businessToday } from "./dates";
-import { prorate, type Term } from "./premium";
+import { coverEnds, prorate, type Term } from "./premium";
 
 type History = {
   term: Term;
@@ -7,7 +7,7 @@ type History = {
     id: string;
     name: string;
     annualCents: number;
-    versions: { effectiveFrom: string; recordedAt: Date }[];
+    versions: { effectiveFrom: string; effectiveTo?: string | null; recordedAt: Date }[];
   }[];
   statement: { kind: string; amountCents: number; postedAt: Date }[];
   actions: { type: string; effectiveDate: string; recordedAt: Date }[];
@@ -27,17 +27,21 @@ export function knownOn(history: History, date: string) {
     null;
   return {
     coverages: history.coverages.flatMap((coverage) => {
-      const effectiveFrom = coverage.versions
-        .filter((v) => byThen(v.recordedAt))
-        .at(-1)?.effectiveFrom;
-      if (!effectiveFrom) return [];
-      const { amountCents } = prorate(
-        coverage.annualCents,
-        history.term,
-        effectiveFrom,
-        cancelledFrom ?? history.term.end,
-      );
-      return [{ id: coverage.id, name: coverage.name, effectiveFrom, premiumCents: amountCents }];
+      const known = coverage.versions.filter((v) => byThen(v.recordedAt)).at(-1);
+      if (!known) return [];
+      const { effectiveFrom } = known;
+      const endsOn = coverEnds(history.term, cancelledFrom, known.effectiveTo);
+      const { amountCents } = prorate(coverage.annualCents, history.term, effectiveFrom, endsOn);
+      return [
+        {
+          id: coverage.id,
+          name: coverage.name,
+          effectiveFrom,
+          /** Set only when cover stops before the end of the term. */
+          endedEarly: endsOn < history.term.end ? endsOn : null,
+          premiumCents: amountCents,
+        },
+      ];
     }),
     cancelledFrom,
     premiumCents: total("charge", "reversal", "corrected_charge", "cancellation_credit"),

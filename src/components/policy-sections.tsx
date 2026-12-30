@@ -22,7 +22,9 @@ export function recordedOn(date: Date): string {
 export function CoverageTable({ view }: { view: PolicyView }) {
   const premiumLabel = view.policy.cancelledEffective
     ? "Premium up to cancellation"
-    : "Premium to end of term";
+    : view.coverages.some((c) => c.removedFrom)
+      ? "Premium while covered"
+      : "Premium to end of term";
   return (
     <div className="card overflow-x-auto">
       <table className="stack-table w-full min-w-[36rem] text-left">
@@ -36,8 +38,12 @@ export function CoverageTable({ view }: { view: PolicyView }) {
         </thead>
         <tbody>
           {view.coverages.map((c) => {
-            const end = view.policy.cancelledEffective ?? view.policy.endDate;
-            const previous = c.versions.slice(0, -1);
+            const end = c.endsOn;
+            // Only versions whose start date was corrected. A removal keeps the same start date.
+            const previous = c.versions.filter((v, i) => {
+              const next = c.versions[i + 1];
+              return next && next.effectiveFrom !== v.effectiveFrom;
+            });
             return (
               <tr key={c.id} className="border-b border-line align-top last:border-0">
                 <td className="px-4 py-3">
@@ -54,6 +60,9 @@ export function CoverageTable({ view }: { view: PolicyView }) {
                       <>
                         {formatDate(c.effectiveFrom)} to {formatDate(end)}
                       </>
+                    )}
+                    {c.removedFrom === end && (
+                      <div className="text-sm text-muted">Removed, ended early</div>
                     )}
                     {previous.map((v) => (
                       <div key={v.id} className="text-sm text-muted">
@@ -221,7 +230,7 @@ function Explanation({ line, view, broker }: { line: Line; view: PolicyView; bro
           <>
             <p>
               {calc.earned.days === 0
-                ? "No days were covered before the cancellation date, so nothing was used."
+                ? "No days were covered before it ended, so nothing was used."
                 : `You pay only for the ${calc.earned.days} ${calc.earned.days === 1 ? "day" : "days"} covered: ${priceSum(calc.earned)}`}
             </p>
             <p>

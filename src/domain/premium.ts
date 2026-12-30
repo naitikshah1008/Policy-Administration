@@ -60,6 +60,25 @@ export function validateCoverageDate(term: Term, effective: string): void {
   if (effective >= term.end) throw new RuleError("Coverage must begin before the policy ends.");
 }
 
+export function validateRemovalDate(term: Term, effectiveFrom: string, date: string): void {
+  if (!isIsoDate(date)) throw new RuleError("Enter a valid end date.");
+  if (date < effectiveFrom) throw new RuleError("Coverage cannot end before it begins.");
+  if (date >= term.end)
+    throw new RuleError("Coverage already ends with the policy. Choose an earlier date.");
+}
+
+/** The first day without cover: end of term, cancellation or removal, whichever comes first. */
+export function coverEnds(
+  term: Term,
+  cancelledFrom: string | null | undefined,
+  removedFrom: string | null | undefined,
+): string {
+  let end = term.end;
+  if (cancelledFrom && cancelledFrom < end) end = cancelledFrom;
+  if (removedFrom && removedFrom < end) end = removedFrom;
+  return end;
+}
+
 export function validateCancellationDate(term: Term, effective: string): void {
   if (!isIsoDate(effective)) throw new RuleError("Enter a valid cancellation date.");
   if (effective < term.start || effective > term.end) {
@@ -68,16 +87,16 @@ export function validateCancellationDate(term: Term, effective: string): void {
 }
 
 /**
- * Cancellation rule: pro rata, no penalty. We keep the premium for days already
- * covered and return the rest. Working from earned premium (not the return)
+ * Used when a policy is cancelled or one coverage is removed: pro rata, no penalty.
+ * We keep the premium for days already covered and return the rest. Working from earned premium (not the return)
  * guarantees charged - returned = earned to the cent.
  */
 export function cancelCoverage(
   coverage: { annualCents: number; effectiveFrom: string; chargedCents: number },
   term: Term,
-  cancelDate: string,
+  endDate: string,
 ): CancellationCalc {
-  const earned = prorate(coverage.annualCents, term, coverage.effectiveFrom, cancelDate);
+  const earned = prorate(coverage.annualCents, term, coverage.effectiveFrom, endDate);
   return {
     kind: "cancellation",
     chargedCents: coverage.chargedCents,

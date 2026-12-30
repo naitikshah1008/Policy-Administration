@@ -26,8 +26,8 @@ I left it out because it adds a second rule without changing how the workflow is
 **Refunds are net of what is owed.** If the customer still owes $70 when the policy is cancelled,
 the refund is $70 smaller. Refunding in full and then chasing $70 makes no sense.
 
-**Credits wait for the broker.** If a correction lowers the premium on an active policy, the credit
-stays on the account. Another change may use it, so the broker decides when to refund.
+**Credits wait for the broker.** If a correction or removal lowers the premium on an active policy, the
+credit stays on the account. Another change may use it, so the broker decides when to refund.
 
 **Bank payments as well as cards.** A card succeeds or fails at once. A bank debit is the honest way
 to show a pending payment.
@@ -54,6 +54,9 @@ day and issues again. Added coverage, which the scenario is about, can be correc
 page reads the ledger's cash entries and compares them with Stripe's records in both directions. It
 never edits the ledger to make the two agree. It can only record a result Stripe really has.
 
-**Ask before cancelling.** Cancelling sends a real refund and cannot be undone, so the app shows the
-exact amount and asks first. Other changes do not ask, because the preview already shows the result
-and a date can be corrected again.
+## 2026-12-30
+
+**One coverage can end early.** A cafe may stop serving alcohol and keep its policy. Added coverage can be
+removed under the same pro rata rule, and the credit waits for the broker. A removal is final, like a
+cancellation, so that coverage cannot be corrected or added again. General liability cannot be removed,
+because it is the policy itself.

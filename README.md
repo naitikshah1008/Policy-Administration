@@ -102,6 +102,10 @@ is edited.
 rest. Anything still owed is taken off first. A Stripe refund belongs to one payment, so a large
 refund is spread over several payments, newest first.
 
+**Removing one coverage** uses the same rule while the rest of the policy carries on. The unused premium
+becomes a credit. If the policy is cancelled later, that money is not returned a second time
+([`tests/removal.test.ts`](tests/removal.test.ts)).
+
 **Earned premium** is the part for days already covered. The broker's policy page splits each
 coverage into earned and not yet earned, using the same sums as cancellation, so "not yet earned" is
 always what cancelling today would return.
@@ -112,7 +116,7 @@ balance is always the sum of the entries, never a stored number.
 
 **Repeated events.** Provider event ids are unique, and each journal has a unique key naming the
 real-world event. A payment cannot post twice, even if Stripe sends two different events about it. The same
-goes for people: issuing, adding, correcting, paying, cancelling or refunding twice at the same moment
+goes for people: issuing, adding, correcting, removing, paying, cancelling or refunding twice at the same moment
 only counts once ([`tests/twice.test.ts`](tests/twice.test.ts)).
 
 **Stripe check.** The broker's Stripe check page compares the cash in our ledger with Stripe's own
@@ -145,8 +149,7 @@ it refuses to simulate payments unless `ALLOW_SIMULATED=1` is set.
 
 ## Left out, and what I would build next
 
-- Removing one optional coverage while the rest of the policy stays active.
-- Correcting a cancellation date, or reinstating a cancelled policy.
+- Correcting a cancellation or removal date, or reinstating a cancelled policy.
 - Taxes, fees and broker commission.
 - Installments, claims and renewals.
 - Bank payments that are returned after they were confirmed, and card disputes.
@@ -174,7 +177,7 @@ before seeding.
 | Path | What it holds |
 | --- | --- |
 | `src/domain` | Pure date, money and premium rules. The preview and the server share them. |
-| `src/server/policy-service.ts` | Issue, add, correct, cancel, refund a credit |
+| `src/server/policy-service.ts` | Issue, add, correct, remove, cancel, refund a credit |
 | `src/server/ledger.ts` | The only code that writes money |
 | `src/server/payments.ts`, `refunds.ts` | Apply provider results safely |
 | `src/server/stripe.ts`, `email.ts` | Stripe and Resend |

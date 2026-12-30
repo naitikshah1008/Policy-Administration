@@ -1,6 +1,12 @@
-import { prorate, type Term } from "./premium";
+import { coverEnds, prorate, type Term } from "./premium";
 
-type Coverage = { id: string; name: string; annualCents: number; effectiveFrom: string };
+type Coverage = {
+  id: string;
+  name: string;
+  annualCents: number;
+  effectiveFrom: string;
+  removedFrom?: string | null;
+};
 
 /**
  * Splits the premium charged into the part already used and the part still to come.
@@ -10,10 +16,10 @@ export function earnedPremium(
   policy: { term: Term; cancelledEffective: string | null; coverages: Coverage[] },
   today: string,
 ) {
-  const coverEnds = policy.cancelledEffective ?? policy.term.end;
-  const upTo = today < coverEnds ? today : coverEnds;
   const lines = policy.coverages.map((c) => {
-    const charged = prorate(c.annualCents, policy.term, c.effectiveFrom, coverEnds);
+    const endsOn = coverEnds(policy.term, policy.cancelledEffective, c.removedFrom);
+    const upTo = today < endsOn ? today : endsOn;
+    const charged = prorate(c.annualCents, policy.term, c.effectiveFrom, endsOn);
     const earned = prorate(c.annualCents, policy.term, c.effectiveFrom, upTo);
     return {
       id: c.id,

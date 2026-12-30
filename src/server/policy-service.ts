@@ -6,6 +6,7 @@ import {
   ADD_ON_COVERAGES,
   type AddOnCode,
   cancelCoverage,
+  coverEnds,
   LIMITS,
   type LimitOption,
   prorate,
@@ -13,6 +14,7 @@ import {
   type Term,
   validateCancellationDate,
   validateCoverageDate,
+  validateRemovalDate,
   validateTerm,
 } from "../domain/premium";
 import type { Db } from "./db";
@@ -46,6 +48,18 @@ async function recordAction(tx: Db, values: typeof policyActions.$inferInsert): 
   const [row] = await tx.insert(policyActions).values(values).returning({ id: policyActions.id });
   if (!row) throw new Error("Action was not written");
   return row.id;
+}
+
+/** What our records now say about when a coverage starts and ends. */
+async function latestVersion(tx: Db, coverageId: string) {
+  const [latest] = await tx
+    .select()
+    .from(coverageVersions)
+    .where(eq(coverageVersions.coverageId, coverageId))
+    .orderBy(desc(coverageVersions.version))
+    .limit(1);
+  if (!latest) throw new Error("Coverage has no version");
+  return latest;
 }
 
 async function balanceSentence(tx: Db, policyId: string): Promise<string> {
@@ -198,7 +212,9 @@ export async function addCoverage(
       .from(coverages)
       .where(eq(coverages.policyId, policy.id));
     if (existing.some((c) => c.code === input.code)) {
-      throw new RuleError("This policy already has that coverage.");
+      throw new RuleError(
+        "That coverage is on this policy, or was removed from it, and cannot be added again.",
+      );
     }
     const name = ADD_ON_COVERAGES[input.code].label;
     const actionId = await recordAction(tx, {
@@ -247,13 +263,8 @@ export async function correctCoverageDate(
     if (coverage.code === "general-liability") {
       throw new RuleError("General liability always begins on the policy start date.");
     }
-    const [latest] = await tx
-      .select()
-      .from(coverageVersions)
-      .where(eq(coverageVersions.coverageId, coverage.id))
-      .orderBy(desc(coverageVersions.version))
-      .limit(1);
-    if (!latest) throw new Error("Coverage has no version");
+    const latest = await latestVersion(tx, coverage.id);
+    if (latest.effectiveTo) throw new RuleError("This coverage has been removed.");
     if (latest.effectiveFrom === input.effectiveFrom) {
       throw new RuleError("That is already the recorded date.");
     }
@@ -311,6 +322,80 @@ export async function correctCoverageDate(
   });
 }
 
+/**
+ * Ends one added coverage while the policy carries on. The customer pays for the days
+ * covered. The rest becomes a credit, which waits for the broker like any other.
+ */
+export async function removeCoverage(
+  db: Db,
+  actor: Actor,
+  input: { policyId: string; coverageId: string; effectiveDate: string; reason: string },
+  now = new Date(),
+): Promise<void> {
+  const reason = input.reason.trim();
+  if (!reason) throw new RuleError("Give a reason for removing the coverage.");
+  await db.transaction(async (tx) => {
+    const { policy, term } = await lockActivePolicy(tx, input.policyId);
+    const [coverage] = await tx.select().from(coverages).where(eq(coverages.id, input.coverageId));
+    if (!coverage || coverage.policyId !== policy.id) throw new RuleError("Coverage not found.");
+    if (coverage.code === "general-liability") {
+      throw new RuleError("General liability is the policy itself. Cancel the policy instead.");
+    }
+    const latest = await latestVersion(tx, coverage.id);
+    if (latest.effectiveTo) throw new RuleError("This coverage has already been removed.");
+    validateRemovalDate(term, latest.effectiveFrom, input.effectiveDate);
+
+    const charge = await currentCharge(tx, coverage.id);
+    const calc = cancelCoverage(
+      {
+        annualCents: coverage.annualCents,
+        effectiveFrom: latest.effectiveFrom,
+        chargedCents: charge.calc.amountCents,
+      },
+      term,
+      input.effectiveDate,
+    );
+    const actionId = await recordAction(tx, {
+      policyId: policy.id,
+      type: "coverage_removed",
+      summary: `${coverage.name} removed from ${formatDate(input.effectiveDate)}`,
+      reason,
+      effectiveDate: input.effectiveDate,
+      actorName: actor.name,
+      recordedAt: now,
+    });
+    await tx.insert(coverageVersions).values({
+      coverageId: coverage.id,
+      version: latest.version + 1,
+      effectiveFrom: latest.effectiveFrom,
+      effectiveTo: input.effectiveDate,
+      actionId,
+      recordedAt: now,
+    });
+    await postJournal(tx, {
+      policyId: policy.id,
+      actionId,
+      coverageId: coverage.id,
+      kind: "cancellation_credit",
+      description: `${coverage.name} unused premium returned`,
+      effectiveDate: input.effectiveDate,
+      postedAt: now,
+      calc,
+      sourceKey: `remove:${coverage.id}`,
+      debit: "written_premium",
+      credit: "policyholder_receivable",
+      amountCents: calc.returnCents,
+    });
+    await queueNotice(tx, {
+      policyId: policy.id,
+      actionId,
+      event: `${coverage.name.toLowerCase()} removed`,
+      body: `Your ${coverage.name.toLowerCase()} coverage ends on ${formatDate(input.effectiveDate)}. The rest of your policy stays in place. The premium for the days you won't use is ${formatCents(calc.returnCents)}, and we've taken it off your account. ${await balanceSentence(tx, policy.id)}`,
+      now,
+    });
+  });
+}
+
 /** Cancels pro rata and refunds whatever has been paid beyond the earned premium. */
 export async function cancelPolicy(
   db: Db,
@@ -335,15 +420,17 @@ export async function cancelPolicy(
     const rows = await tx.select().from(coverages).where(eq(coverages.policyId, policy.id));
     let returned = 0;
     for (const coverage of rows) {
-      const charge = await currentCharge(tx, coverage.id);
+      // A removed coverage has already had its unused premium returned, so start from what is left.
+      const { effectiveFrom, effectiveTo } = await latestVersion(tx, coverage.id);
+      const chargedTo = coverEnds(term, null, effectiveTo);
       const calc = cancelCoverage(
         {
           annualCents: coverage.annualCents,
-          effectiveFrom: charge.effectiveDate,
-          chargedCents: charge.calc.amountCents,
+          effectiveFrom,
+          chargedCents: prorate(coverage.annualCents, term, effectiveFrom, chargedTo).amountCents,
         },
         term,
-        input.effectiveDate,
+        coverEnds(term, input.effectiveDate, effectiveTo),
       );
       if (calc.returnCents === 0) continue;
       returned += calc.returnCents;

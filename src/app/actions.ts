@@ -25,6 +25,7 @@ import {
   correctCoverageDate,
   issuePolicy,
   refundCredit,
+  removeCoverage,
 } from "@/server/policy-service";
 import { customers, users } from "@/server/schema";
 import { startPayment } from "@/server/stripe";
@@ -175,6 +176,18 @@ export async function correctDateAction(_: FormState, form: FormData): Promise<F
       policyId,
       coverageId: text(form, "coverageId"),
       effectiveFrom: text(form, "effectiveFrom"),
+      reason: text(form, "reason"),
+    }),
+  );
+}
+
+export async function removeCoverageAction(_: FormState, form: FormData): Promise<FormState> {
+  const policyId = text(form, "policyId");
+  return change(policyId, "Coverage removed.", (db, actor) =>
+    removeCoverage(db, actor, {
+      policyId,
+      coverageId: text(form, "coverageId"),
+      effectiveDate: text(form, "effectiveDate"),
       reason: text(form, "reason"),
     }),
   );

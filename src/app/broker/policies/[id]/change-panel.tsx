@@ -1,7 +1,13 @@
 "use client";
 
 import { type ReactNode, useActionState, useRef, useState } from "react";
-import { addCoverageAction, cancelAction, correctDateAction, type FormState } from "@/app/actions";
+import {
+  addCoverageAction,
+  cancelAction,
+  correctDateAction,
+  type FormState,
+  removeCoverageAction,
+} from "@/app/actions";
 import { FormMessage } from "@/components/form";
 import { daysBetween, formatDate } from "@/domain/dates";
 import { formatCents, parseDollars } from "@/domain/money";
@@ -9,10 +15,12 @@ import {
   ADD_ON_COVERAGES,
   type AddOnCode,
   cancelCoverage,
+  coverEnds,
   prorate,
   type Term,
   validateCancellationDate,
   validateCoverageDate,
+  validateRemovalDate,
 } from "@/domain/premium";
 import { cancelNote, priceBasis } from "@/domain/wording";
 
@@ -22,6 +30,7 @@ type Coverage = {
   name: string;
   annualCents: number;
   effectiveFrom: string;
+  removedFrom: string | null;
   chargedCents: number;
 };
 type Props = {
@@ -36,7 +45,12 @@ type Props = {
 type Row = [label: string, cents: number, detail?: string];
 type Submit = { state: FormState; run: (form: FormData) => void; pending: boolean };
 
-const TABS = { add: "Add coverage", correct: "Correct a start date", cancel: "Cancel policy" };
+const TABS = {
+  add: "Add coverage",
+  correct: "Correct a start date",
+  remove: "Remove a coverage",
+  cancel: "Cancel policy",
+};
 type Tab = keyof typeof TABS;
 
 const signed = (cents: number) => (cents > 0 ? `+${formatCents(cents)}` : formatCents(cents));
@@ -172,7 +186,7 @@ function AddForm({
   const [date, setDate] = useState(today > term.start && today < term.end ? today : term.start);
   // After adding a coverage it leaves the list, so fall back to the next one.
   const chosen = code && available.includes(code) ? code : available[0];
-  if (!chosen) return <p className="p-5 text-muted">Every available coverage is on this policy.</p>;
+  if (!chosen) return <p className="p-5 text-muted">There is no other coverage to add.</p>;
   const premium = annual ?? formatCents(ADD_ON_COVERAGES[chosen].annualCents).replace("$", "");
   const result = preview(() => {
     const cents = parseDollars(premium);
@@ -241,6 +255,10 @@ function AddForm({
   );
 }
 
+/** What can be corrected or removed: added coverage that is still in place. */
+const addedCoverages = (coverages: Coverage[]) =>
+  coverages.filter((c) => c.code !== "general-liability" && !c.removedFrom);
+
 function CorrectForm({
   policyId,
   term,
@@ -248,14 +266,14 @@ function CorrectForm({
   coverages,
   submitting,
 }: Props & { submitting: Submit }) {
-  const choices = coverages.filter((c) => c.code !== "general-liability");
+  const choices = addedCoverages(coverages);
   const [id, setId] = useState(choices[0]?.id);
   const coverage = choices.find((c) => c.id === id) ?? choices[0];
   const [date, setDate] = useState(coverage?.effectiveFrom ?? "");
   if (!coverage) {
     return (
       <p className="p-5 text-muted">
-        Only added coverage can be corrected, and this policy has none yet.
+        Only added coverage can be corrected, and this policy has none in place.
       </p>
     );
   }
@@ -324,6 +342,105 @@ function CorrectForm({
   );
 }
 
+const daysUsed = (days: number) => `${days} ${days === 1 ? "day" : "days"} used`;
+
+function RemoveForm({
+  policyId,
+  term,
+  today,
+  balanceCents,
+  coverages,
+  submitting,
+}: Props & { submitting: Submit }) {
+  const choices = addedCoverages(coverages);
+  const startOn = (c?: Coverage) =>
+    c && today > c.effectiveFrom && today < term.end ? today : (c?.effectiveFrom ?? "");
+  const [id, setId] = useState(choices[0]?.id);
+  const coverage = choices.find((c) => c.id === id) ?? choices[0];
+  const [date, setDate] = useState(startOn(coverage));
+  if (!coverage) {
+    return (
+      <div className="p-5">
+        <p className="text-muted">
+          Only added coverage can be removed, and this policy has none in place. To end general
+          liability, cancel the policy.
+        </p>
+        <FormMessage state={submitting.state} />
+      </div>
+    );
+  }
+  const result = preview(() => {
+    validateRemovalDate(term, coverage.effectiveFrom, date);
+    const calc = cancelCoverage(coverage, term, date);
+    const after = balanceCents - calc.returnCents;
+    return {
+      rows: [
+        ["Balance now", balanceCents],
+        [`${coverage.name}, unused`, -calc.returnCents, daysUsed(calc.earned.days)],
+      ],
+      after,
+      note: `The rest of the policy stays in place.${after < 0 ? " The credit stays on the account until you refund it." : ""}`,
+    };
+  });
+  return (
+    <ChangeForm
+      submitting={submitting}
+      policyId={policyId}
+      result={result}
+      submit="Remove coverage"
+      confirm={{
+        title: `Remove ${coverage.name.toLowerCase()}?`,
+        body:
+          "problem" in result
+            ? result.problem
+            : `This coverage ends ${formatDate(date)}. ${result.note} This cannot be undone.`,
+        yes: "Yes, remove coverage",
+        no: "Keep coverage",
+      }}
+    >
+      <div>
+        <label className="label" htmlFor="remove-id">
+          Coverage
+        </label>
+        <select
+          id="remove-id"
+          name="coverageId"
+          className="field"
+          value={coverage.id}
+          onChange={(e) => {
+            setId(e.target.value);
+            setDate(startOn(choices.find((c) => c.id === e.target.value)));
+          }}
+        >
+          {choices.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-sm text-muted">
+          In place from {formatDate(coverage.effectiveFrom)}
+        </p>
+      </div>
+      <div>
+        <label className="label" htmlFor="remove-date">
+          Coverage ends
+        </label>
+        <input
+          id="remove-date"
+          name="effectiveDate"
+          type="date"
+          required
+          className="field"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+      </div>
+      <Reason id="remove-reason" hint="The customer sees this. Removing cannot be undone." />
+    </ChangeForm>
+  );
+}
+
 function CancelForm({
   policyId,
   term,
@@ -337,14 +454,11 @@ function CancelForm({
   const [date, setDate] = useState(today > term.start && today < term.end ? today : term.start);
   const result = preview(() => {
     validateCancellationDate(term, date);
-    const rows = coverages.map((c): Row => {
-      const calc = cancelCoverage(c, term, date);
-      const { days } = calc.earned;
-      return [
-        `${c.name}, unused`,
-        -calc.returnCents,
-        `${days} ${days === 1 ? "day" : "days"} used`,
-      ];
+    const rows = coverages.flatMap((c): Row[] => {
+      const calc = cancelCoverage(c, term, coverEnds(term, date, c.removedFrom));
+      // Its unused premium went back when it was removed.
+      if (c.removedFrom && calc.returnCents === 0) return [];
+      return [[`${c.name}, unused`, -calc.returnCents, daysUsed(calc.earned.days)]];
     });
     const after = rows.reduce((sum, [, cents]) => sum + cents, balanceCents);
     return {
@@ -410,9 +524,10 @@ export function ChangePanel(props: Props) {
   // Held here so a confirmation survives the form reset below.
   const add = useSubmit(addCoverageAction);
   const correct = useSubmit(correctDateAction);
+  const remove = useSubmit(removeCoverageAction);
   const cancel = useSubmit(cancelAction);
   // Remount a form when the policy changes, so it starts from the new figures.
-  const version = props.coverages.map((c) => c.id + c.effectiveFrom).join();
+  const version = props.coverages.map((c) => c.id + c.effectiveFrom + c.removedFrom).join();
   return (
     <div className="card">
       <div className="flex flex-wrap gap-1 border-b border-line p-2">
@@ -430,6 +545,7 @@ export function ChangePanel(props: Props) {
       </div>
       {tab === "add" && <AddForm key={version} {...props} submitting={add} />}
       {tab === "correct" && <CorrectForm key={version} {...props} submitting={correct} />}
+      {tab === "remove" && <RemoveForm key={version} {...props} submitting={remove} />}
       {tab === "cancel" && <CancelForm key={version} {...props} submitting={cancel} />}
     </div>
   );

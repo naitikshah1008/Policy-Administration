@@ -1,6 +1,6 @@
 import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { businessToday } from "../domain/dates";
-import { prorate } from "../domain/premium";
+import { coverEnds, prorate } from "../domain/premium";
 import type { Db } from "./db";
 import {
   coverages,
@@ -105,10 +105,18 @@ export async function getPolicyView(db: Db, policyId: string) {
       .map((coverage) => {
         const versions = versionRows.filter((v) => v.coverageId === coverage.id);
         const effectiveFrom = versions.at(-1)?.effectiveFrom ?? policy.startDate;
+        const removedFrom = versions.at(-1)?.effectiveTo ?? null;
         // Up to the day cover ends, so these always add up to the premium in the ledger.
-        const coverEnds = policy.cancelledEffective ?? term.end;
-        const premium = prorate(coverage.annualCents, term, effectiveFrom, coverEnds);
-        return { ...coverage, versions, effectiveFrom, premiumCents: premium.amountCents };
+        const endsOn = coverEnds(term, policy.cancelledEffective, removedFrom);
+        const { amountCents } = prorate(coverage.annualCents, term, effectiveFrom, endsOn);
+        return {
+          ...coverage,
+          versions,
+          effectiveFrom,
+          removedFrom,
+          endsOn,
+          premiumCents: amountCents,
+        };
       })
       .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)),
     /** Premium effect of each action, so history can say what a change cost. */

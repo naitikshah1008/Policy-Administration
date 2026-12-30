@@ -11,6 +11,7 @@ import {
   correctCoverageDate,
   issuePolicy,
   refundCredit,
+  removeCoverage,
 } from "@/server/policy-service";
 import { getPolicyView } from "@/server/queries";
 import { coverages, customers, payments, postings, refunds } from "@/server/schema";
@@ -48,7 +49,8 @@ it("always owes premium minus payments, whatever order things happen in", async 
     .values({ name: "Test Co", contactName: "Pat", email: "pat@example.com" })
     .returning();
 
-  for (let seed = 1; seed <= 60; seed++) {
+  let cancelledAfterRemoval = 0;
+  for (let seed = 1; seed <= 120; seed++) {
     const next = random(seed);
     const anyDate = () => addDays(START, next(365));
     const baseAnnual = 50_000 + next(2_000_000);
@@ -59,18 +61,18 @@ it("always owes premium minus payments, whatever order things happen in", async 
       endDate: END,
       annualCents: baseAnnual,
     });
-    const lines = [{ code: "general-liability", annual: baseAnnual, from: START }];
+    const lines = [{ code: "general-liability", annual: baseAnnual, from: START, to: END }];
     let coverEnds = END;
 
     for (let step = 0; step < 12; step++) {
-      const action = next(6);
+      const action = next(7);
       const balance = await receivableBalance(db, policyId);
       const cancelled = coverEnds !== END;
       const code = (["liquor", "hired-auto"] as const)[next(2)] ?? "liquor";
       const existing = lines.find((l) => l.code === code);
       if (action <= 1 && balance > 0) await pay(db, policyId, balance);
       else if (action === 2 && !existing && !cancelled) {
-        const line = { code, annual: 1_000 + next(500_000), from: anyDate() };
+        const line = { code, annual: 1_000 + next(500_000), from: anyDate(), to: END };
         await addCoverage(db, broker, {
           policyId,
           code,
@@ -78,7 +80,20 @@ it("always owes premium minus payments, whatever order things happen in", async 
           effectiveFrom: line.from,
         });
         lines.push(line);
-      } else if (action === 3 && existing && !cancelled) {
+      } else if (action === 6 && existing?.to === END && !cancelled) {
+        const to = addDays(existing.from, next(daysBetween(existing.from, END)));
+        const [row] = await db
+          .select()
+          .from(coverages)
+          .where(and(eq(coverages.policyId, policyId), eq(coverages.code, code)));
+        await removeCoverage(db, broker, {
+          policyId,
+          coverageId: row?.id ?? "",
+          effectiveDate: to,
+          reason: "Random",
+        });
+        existing.to = to;
+      } else if (action === 3 && existing?.to === END && !cancelled) {
         const from = anyDate();
         if (from === existing.from) continue;
         const [row] = await db
@@ -95,10 +110,12 @@ it("always owes premium minus payments, whatever order things happen in", async 
       } else if (action === 4 && balance < 0) await refundCredit(db, broker, policyId);
       else if (action === 5 && step > 7 && !cancelled) {
         coverEnds = anyDate();
+        if (lines.some((l) => l.to !== END)) cancelledAfterRemoval++;
         await cancelPolicy(db, broker, { policyId, effectiveDate: coverEnds, reason: "Random" });
       }
 
-      const owed = lines.reduce((sum, l) => sum + premium(l.annual, l.from, coverEnds), 0);
+      const endOf = (removed: string) => [removed, coverEnds].sort()[0] ?? END;
+      const owed = lines.reduce((sum, l) => sum + premium(l.annual, l.from, endOf(l.to)), 0);
       const paid = (await db.select().from(payments).where(eq(payments.policyId, policyId))).reduce(
         (sum, p) => sum + p.amountCents,
         0,
@@ -130,6 +147,8 @@ it("always owes premium minus payments, whatever order things happen in", async 
       view.totals.premiumCents,
     );
   }
+  // Make sure the random steps really covered the riskiest case.
+  expect(cancelledAfterRemoval).toBeGreaterThan(5);
   const [total] = await db.select({ t: sql<string>`sum(${postings.amountCents})` }).from(postings);
   expect(Number(total?.t)).toBe(0);
 }, 60_000);

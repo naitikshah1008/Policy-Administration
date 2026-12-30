@@ -57,7 +57,14 @@ export const policyActions = pgTable("policy_actions", {
     .notNull()
     .references(() => policies.id),
   type: text("type", {
-    enum: ["issued", "coverage_added", "date_corrected", "cancelled", "credit_refunded"],
+    enum: [
+      "issued",
+      "coverage_added",
+      "date_corrected",
+      "coverage_removed",
+      "cancelled",
+      "credit_refunded",
+    ],
   }).notNull(),
   summary: text("summary").notNull(),
   reason: text("reason"),
@@ -82,7 +89,7 @@ export const coverages = pgTable(
 
 /**
  * Two dates per version: when cover takes effect, and when we recorded it.
- * A correction adds a version; it never edits the earlier one.
+ * A correction or removal adds a version; it never edits the earlier one.
  */
 export const coverageVersions = pgTable(
   "coverage_versions",
@@ -93,6 +100,8 @@ export const coverageVersions = pgTable(
       .references(() => coverages.id),
     version: integer("version").notNull(),
     effectiveFrom: date("effective_from", { mode: "string" }).notNull(),
+    /** The first day without cover, if it was removed. Otherwise it ends with the policy. */
+    effectiveTo: date("effective_to", { mode: "string" }),
     actionId: uuid("action_id")
       .notNull()
       .references(() => policyActions.id),
