@@ -145,6 +145,7 @@ it refuses to simulate payments unless `ALLOW_SIMULATED=1` is set.
 
 ## Left out, and what I would build next
 
+- Removing one optional coverage while the rest of the policy stays active.
 - Correcting a cancellation date, or reinstating a cancelled policy.
 - Taxes, fees and broker commission.
 - Installments, claims and renewals.

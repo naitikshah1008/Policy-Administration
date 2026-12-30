@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatCents } from "@/domain/money";
 import type { PolicyStatus } from "@/server/queries";
@@ -51,6 +52,15 @@ export function Balance({ cents }: { cents: number }) {
     <span className={`money font-medium ${cents > 0 ? "text-due" : "text-brand"}`}>
       {formatCents(Math.abs(cents))} {cents > 0 ? "due" : "credit"}
     </span>
+  );
+}
+
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="mb-3 inline-block text-sm underline underline-offset-2">
+      <span aria-hidden="true">← </span>
+      {children}
+    </Link>
   );
 }
 

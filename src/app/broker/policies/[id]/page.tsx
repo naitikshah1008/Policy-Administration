@@ -11,7 +11,7 @@ import {
   Statement,
 } from "@/components/policy-sections";
 import { Shell } from "@/components/shell";
-import { Balance, PolicyBadge, Section } from "@/components/ui";
+import { BackLink, Balance, PolicyBadge, Section } from "@/components/ui";
 import { businessToday, formatDate } from "@/domain/dates";
 import { formatCents } from "@/domain/money";
 import { requireBroker } from "@/server/auth";
@@ -35,6 +35,7 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
   ];
   return (
     <Shell user={user}>
+      <BackLink href="/broker">Back to policies</BackLink>
       <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
         <div>
           <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">

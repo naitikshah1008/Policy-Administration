@@ -4,7 +4,7 @@ import { formatCents } from "../domain/money";
 import type { Db } from "./db";
 import { postJournal } from "./ledger";
 import { queueNotice } from "./notices";
-import { payments, policies } from "./schema";
+import { payments } from "./schema";
 
 /**
  * Applies a payment result from the provider. Money is posted once, when the
@@ -63,11 +63,10 @@ export async function applyPaymentUpdate(
     credit: "policyholder_receivable",
     amountCents: payment.amountCents,
   });
-  const [policy] = await tx.select().from(policies).where(eq(policies.id, payment.policyId));
   await queueNotice(tx, {
     policyId: payment.policyId,
-    subject: `Payment received for policy ${policy?.number}`,
-    body: `We received your payment of ${formatCents(payment.amountCents)} on ${formatDate(businessToday(now))}.`,
+    event: "payment received",
+    body: `Thank you. We received your payment of ${formatCents(payment.amountCents)} on ${formatDate(businessToday(now))}.`,
     now,
   });
   return `Payment posted: ${formatCents(payment.amountCents)}`;

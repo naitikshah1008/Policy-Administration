@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { recordedOn } from "@/components/policy-sections";
 import { Shell } from "@/components/shell";
-import { Balance, Section } from "@/components/ui";
+import { BackLink, Balance, Section } from "@/components/ui";
 import { knownOn } from "@/domain/as-of";
 import { addDays, businessToday, formatDate, isIsoDate } from "@/domain/dates";
 import { formatCents } from "@/domain/money";
@@ -94,10 +94,8 @@ export default async function AsOf({
 
   return (
     <Shell user={user}>
-      <Link href={`/broker/policies/${id}`} className="text-sm underline underline-offset-2">
-        Back to {view.customer.name}
-      </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">What we knew on a past date</h1>
+      <BackLink href={`/broker/policies/${id}`}>Back to {view.customer.name}</BackLink>
+      <h1 className="text-2xl font-semibold tracking-tight">What we knew on a past date</h1>
       <p className="mt-1 max-w-prose text-muted">
         Policy {view.policy.number} as our records stood at the end of that day, before anything
         recorded later.

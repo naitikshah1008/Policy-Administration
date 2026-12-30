@@ -9,7 +9,7 @@ import {
   Statement,
 } from "@/components/policy-sections";
 import { Shell } from "@/components/shell";
-import { PolicyBadge, Section } from "@/components/ui";
+import { BackLink, PolicyBadge, Section } from "@/components/ui";
 import { formatDate } from "@/domain/dates";
 import { formatCents } from "@/domain/money";
 import { refundNote } from "@/domain/wording";
@@ -93,6 +93,7 @@ export default async function PolicyholderPolicy({
   if (!view) notFound();
   return (
     <Shell user={user}>
+      <BackLink href="/account">Back to your policies</BackLink>
       <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
         Your general liability policy <PolicyBadge status={view.status} />
       </h1>

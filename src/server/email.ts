@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
 import { Resend } from "resend";
-import { emailProvider } from "./config";
+import { appUrl, emailProvider } from "./config";
 import type { Db } from "./db";
 import { handleOnce } from "./events";
-import { notices } from "./schema";
+import { customers, notices, policies } from "./schema";
 
 /**
  * Customers are fictional, so mail only ever goes to Resend's test inboxes.
@@ -13,6 +13,25 @@ export function sandboxInbox(recipient: string): string {
   return recipient.toLowerCase().startsWith("bounced")
     ? "bounced@resend.dev"
     : "delivered@resend.dev";
+}
+
+/** Wraps the message shown in the app in what an email needs to stand on its own. */
+export function emailText(input: {
+  contactName: string;
+  body: string;
+  policyId: string;
+  policyNumber: string;
+  appUrl?: string;
+}): string {
+  const firstName = input.contactName.trim().split(/\s+/)[0];
+  return [
+    firstName ? `Hi ${firstName},` : "Hello,",
+    input.body,
+    ...(input.appUrl
+      ? [`Sign in to see the details: ${input.appUrl}/account/policies/${input.policyId}`]
+      : []),
+    `Policy Desk\nPolicy number: ${input.policyNumber}`,
+  ].join("\n\n");
 }
 
 export async function sendQueuedNotices(db: Db, policyId: string): Promise<void> {
@@ -28,6 +47,12 @@ export async function sendQueuedNotices(db: Db, policyId: string): Promise<void>
       .where(and(eq(notices.policyId, policyId), eq(notices.status, "queued")));
     return;
   }
+  const [policy] = await db
+    .select({ number: policies.number, contactName: customers.contactName })
+    .from(policies)
+    .innerJoin(customers, eq(policies.customerId, customers.id))
+    .where(eq(policies.id, policyId));
+  if (!policy) throw new Error("Policy has no customer");
   const resend = new Resend(process.env.RESEND_API_KEY);
   for (const notice of queued) {
     // The customer's change is already saved. A mail failure must not undo it.
@@ -37,7 +62,13 @@ export async function sendQueuedNotices(db: Db, policyId: string): Promise<void>
           from: process.env.RESEND_FROM ?? "Policy Desk <onboarding@resend.dev>",
           to: sandboxInbox(notice.recipient),
           subject: notice.subject,
-          text: notice.body,
+          text: emailText({
+            contactName: policy.contactName,
+            body: notice.body,
+            policyId,
+            policyNumber: policy.number,
+            appUrl: appUrl(),
+          }),
         },
         { idempotencyKey: `notice-${notice.id}` },
       )

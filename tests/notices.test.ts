@@ -68,3 +68,20 @@ it("records a failure, and can send again", async () => {
   await sendQueuedNotices(db, policyId);
   expect(await status()).toBe("sent");
 });
+
+it("sends an email the customer can recognise, and keeps the app's copy short", async () => {
+  vi.stubEnv("APP_URL", "https://desk.example/");
+  let sent = { to: "", subject: "", text: "" };
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    sent = JSON.parse(String(init.body));
+    return reply({ id: "email_wording" });
+  });
+  await sendQueuedNotices(db, policyId);
+  const [notice] = await db.select().from(notices).where(eq(notices.policyId, policyId));
+  expect(sent.to).toBe("delivered@resend.dev");
+  expect(sent.subject).toBe("Your Test Co policy: issued");
+  expect(sent.text).toMatch(/^Hi Pat,\n\nYour policy is in place\./);
+  expect(sent.text).toContain(`https://desk.example/account/policies/${policyId}`);
+  expect(sent.text).toMatch(/Policy Desk\nPolicy number: GL-\d{7}$/);
+  expect(notice?.body).not.toContain("Hi Pat");
+});

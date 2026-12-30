@@ -108,8 +108,8 @@ export async function issuePolicy(
     await queueNotice(tx, {
       policyId: policy.id,
       actionId,
-      subject: `Policy ${policy.number} is issued`,
-      body: `Your general liability policy runs from ${formatDate(term.start)} to ${formatDate(term.end)}. The premium for this term is ${formatCents(calc.amountCents)}. ${await balanceSentence(tx, policy.id)}`,
+      event: "issued",
+      body: `Your policy is in place. It includes general liability and runs from ${formatDate(term.start)} to ${formatDate(term.end)}. The premium for this term is ${formatCents(calc.amountCents)}. ${await balanceSentence(tx, policy.id)}`,
       now,
     });
     return policy.id;
@@ -220,8 +220,8 @@ export async function addCoverage(
     await queueNotice(tx, {
       policyId: policy.id,
       actionId,
-      subject: `${name} added to policy ${policy.number}`,
-      body: `${name} begins ${formatDate(input.effectiveFrom)}. The premium for the remaining ${calc.days} days is ${formatCents(calc.amountCents)}. ${await balanceSentence(tx, policy.id)}`,
+      event: `${name.toLowerCase()} added`,
+      body: `We've added ${name.toLowerCase()} to your policy from ${formatDate(input.effectiveFrom)}. It costs ${formatCents(calc.amountCents)} for the ${calc.days} days to the end of your policy. ${await balanceSentence(tx, policy.id)}`,
       now,
     });
   });
@@ -304,8 +304,8 @@ export async function correctCoverageDate(
     await queueNotice(tx, {
       policyId: policy.id,
       actionId,
-      subject: `Correction to policy ${policy.number}`,
-      body: `${coverage.name} began ${formatDate(input.effectiveFrom)}, not ${formatDate(latest.effectiveFrom)}. The premium changes from ${formatCents(original.calc.amountCents)} to ${formatCents(calc.amountCents)}, ${change >= 0 ? "an increase" : "a decrease"} of ${formatCents(Math.abs(change))}. ${await balanceSentence(tx, policy.id)}`,
+      event: "start date corrected",
+      body: `We've corrected the start date of your ${coverage.name.toLowerCase()} coverage. The correct date is ${formatDate(input.effectiveFrom)}, not ${formatDate(latest.effectiveFrom)}. Your premium changes from ${formatCents(original.calc.amountCents)} to ${formatCents(calc.amountCents)}, ${change >= 0 ? "an increase" : "a decrease"} of ${formatCents(Math.abs(change))}. ${await balanceSentence(tx, policy.id)}`,
       now,
     });
   });
@@ -370,8 +370,8 @@ export async function cancelPolicy(
     await queueNotice(tx, {
       policyId: policy.id,
       actionId,
-      subject: `Policy ${policy.number} is cancelled`,
-      body: `Cover ends ${formatDate(input.effectiveDate)}. Unused premium returned: ${formatCents(returned)}. ${refunded > 0 ? `We are refunding ${formatCents(refunded)} to your original payment method.` : await balanceSentence(tx, policy.id)}`,
+      event: "cancelled",
+      body: `Your policy is cancelled and your cover ends on ${formatDate(input.effectiveDate)}. The premium for the days you won't use is ${formatCents(returned)}, and we've taken it off your account. ${refunded > 0 ? `We are refunding ${formatCents(refunded)} to your original payment method.` : await balanceSentence(tx, policy.id)}`,
       now,
     });
   });
@@ -385,7 +385,7 @@ export async function refundCredit(
   now = new Date(),
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    const { policy } = await lockPolicy(tx, policyId);
+    await lockPolicy(tx, policyId);
     const credit = -(await receivableBalance(tx, policyId));
     if (credit <= 0) throw new RuleError("There is no credit to refund.");
     const actionId = await recordAction(tx, {
@@ -400,7 +400,7 @@ export async function refundCredit(
     await queueNotice(tx, {
       policyId,
       actionId,
-      subject: `Refund on policy ${policy.number}`,
+      event: "refund on its way",
       body: `We are refunding your credit of ${formatCents(credit)} to your original payment method.`,
       now,
     });
