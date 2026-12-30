@@ -121,6 +121,9 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
         <CoverageTable view={view} />
       </Section>
       <Section title="Premium earned so far">
+        <p className="-mt-2 mb-3 text-muted">
+          Based on days covered so far, not on what has been paid.
+        </p>
         <EarnedPremium view={view} today={businessToday()} />
       </Section>
       {!policy.cancelledEffective && (
