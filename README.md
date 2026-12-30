@@ -26,6 +26,8 @@ already used one, pick another.
    and the ledger entries behind both. The balance is **$70.00 due**.
 4. Sign in as **that customer** to see the same amount explained, and pay it.
 
+Try a later date instead: the customer gets a credit, which the broker can refund.
+
 ### Demo sign-ins
 
 Every account uses the password **`policy-desk-demo`**. The sign-in page can fill them in for you.
@@ -44,8 +46,6 @@ Every account uses the password **`policy-desk-demo`**. The sign-in page can fil
 | A successful card | `4242 4242 4242 4242`, any future date, any three digits |
 | A declined card | `4000 0000 0000 0002` |
 | A pending payment | US bank account, then Stripe's test bank |
-
-Try a later date instead: the customer gets a credit, which the broker can refund.
 
 ## Pricing
 
@@ -117,7 +117,8 @@ balance is always the sum of the entries, never a stored number.
 **Repeated events.** Provider event ids are unique, and each journal has a unique key naming the
 real-world event. A payment cannot post twice, even if Stripe sends two different events about it. The same
 goes for people: issuing, adding, correcting, removing, paying, cancelling or refunding twice at the same moment
-only counts once ([`tests/twice.test.ts`](tests/twice.test.ts)).
+only counts once ([`tests/twice.test.ts`](tests/twice.test.ts) and
+[`tests/removal.test.ts`](tests/removal.test.ts)).
 
 **Stripe check.** The broker's Stripe check page compares the cash in our ledger with Stripe's own
 records, both ways: money we recorded that Stripe does not have, and money Stripe has that we did
