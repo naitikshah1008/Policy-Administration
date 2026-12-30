@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/actions";
 import { emailProvider, paymentProvider } from "@/server/config";
+import { BrokerNav } from "./broker-nav";
 
 export function Shell({
   user,
@@ -22,19 +23,7 @@ export function Shell({
           <Link href="/" className="text-lg font-semibold tracking-tight text-brand">
             Policy Desk
           </Link>
-          {broker && (
-            <nav className="flex gap-4 text-sm">
-              <Link className="hover:underline" href="/broker">
-                Policies
-              </Link>
-              <Link className="hover:underline" href="/broker/stripe-check">
-                Stripe check
-              </Link>
-              <Link className="hover:underline" href="/broker/events">
-                Stripe and Resend log
-              </Link>
-            </nav>
-          )}
+          {broker && <BrokerNav />}
           <div className="ml-auto flex items-center gap-4 text-sm">
             <span className="text-muted">
               {user.name} · {broker ? "Broker" : "Policyholder"}

@@ -19,6 +19,13 @@ import { getDb } from "@/server/db";
 import { getPolicyView } from "@/server/queries";
 import { ChangePanel } from "./change-panel";
 
+const JUMP_LINKS = [
+  ["#statement", "Statement"],
+  ["#history", "Policy history"],
+  ["#payments", "Payments and refunds"],
+  ["#notices", "Notices"],
+] as const;
+
 export default async function BrokerPolicy({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireBroker();
   const { id } = await params;
@@ -64,6 +71,19 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
         </dl>
       </div>
 
+      <nav aria-label="On this page" className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+        {!policy.cancelledEffective && (
+          <a href="#change" className="btn btn-primary">
+            Make a change
+          </a>
+        )}
+        {JUMP_LINKS.map(([href, label]) => (
+          <a key={href} href={href} className="text-sm underline underline-offset-2">
+            {label}
+          </a>
+        ))}
+      </nav>
+
       {totals.pendingCents > 0 && (
         <p className="mt-6 rounded-md bg-due-tint px-4 py-3 text-due">
           A payment of {formatCents(totals.pendingCents)} is pending. It counts once the bank
@@ -104,7 +124,7 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
         <EarnedPremium view={view} today={businessToday()} />
       </Section>
       {!policy.cancelledEffective && (
-        <Section title="Make a change">
+        <Section id="change" title="Make a change">
           <ChangePanel
             policyId={policy.id}
             term={view.term}
@@ -124,10 +144,10 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
           />
         </Section>
       )}
-      <Section title="Statement">
+      <Section id="statement" title="Statement">
         <Statement view={view} broker />
       </Section>
-      <Section title="Policy history">
+      <Section id="history" title="Policy history">
         <History view={view} />
         <Link
           href={`/broker/policies/${policy.id}/as-of`}
@@ -136,10 +156,10 @@ export default async function BrokerPolicy({ params }: { params: Promise<{ id: s
           See what we knew on a past date
         </Link>
       </Section>
-      <Section title="Payments and refunds">
+      <Section id="payments" title="Payments and refunds">
         <MoneyMovements view={view} />
       </Section>
-      <Section title="Notices to the customer">
+      <Section id="notices" title="Notices to the customer">
         <Notices view={view} broker />
       </Section>
     </Shell>

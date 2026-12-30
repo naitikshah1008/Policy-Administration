@@ -64,9 +64,18 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({
+  id,
+  title,
+  children,
+}: {
+  /** Set when something links straight to this section. */
+  id?: string;
+  title: string;
+  children: ReactNode;
+}) {
   return (
-    <section className="mt-10">
+    <section id={id} className="mt-10 scroll-mt-6">
       <h2 className="mb-3 text-lg font-semibold">{title}</h2>
       {children}
     </section>
