@@ -298,7 +298,12 @@ function CorrectForm({
     };
   });
   return (
-    <ChangeForm submitting={submitting} policyId={policyId} result={result} submit="Correct date">
+    <ChangeForm
+      submitting={submitting}
+      policyId={policyId}
+      result={result}
+      submit="Save correction"
+    >
       <div>
         <label className="label" htmlFor="coverageId">
           Coverage
